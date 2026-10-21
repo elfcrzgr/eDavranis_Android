@@ -1,0 +1,362 @@
+package com.elfcrzgr.e_davranis;
+
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.*;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.google.android.material.snackbar.Snackbar;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.*;
+// EKLENEN KISIM: Play Store Güncelleme Kütüphaneleri
+import com.google.android.play.core.appupdate.AppUpdateManager;
+import com.google.android.play.core.appupdate.AppUpdateManagerFactory;
+import com.google.android.play.core.install.model.AppUpdateType;
+import com.google.android.play.core.install.model.UpdateAvailability;
+import java.util.*;
+
+public class MainActivity extends AppCompatActivity {
+
+    private RecyclerView rvStudents;
+    private StudentAdapter adapter;
+    private List<Student> allStudents = new ArrayList<>();
+    private List<Student> displayList = new ArrayList<>();
+    private EditText etSearchNameNo, etSearchClass;
+    private ImageButton btnSortOptions;
+    private int currentSortType = 4; // VARSAYILAN: 4 (En Son İşlem Görenler)
+    private TextView tvWelcome, tvLogout, tvChangePassword;
+    private FirebaseFirestore db = FirebaseFirestore.getInstance();
+    private String schoolID = "";
+    private InterstitialAdManager interstitialAdManager;
+    private ListenerRegistration studentListener;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN);
+
+        // MobileAds.initialize(...) ve mAdView.loadAd(...) SİLİNDİ
+        BannerAdHelper.attach(findViewById(R.id.adContainerMain));
+        interstitialAdManager = new InterstitialAdManager();
+
+        SharedPreferences pref = getSharedPreferences("AppPrefs", MODE_PRIVATE);
+        schoolID = pref.getString("schoolID", "");
+
+        if (schoolID.isEmpty()) {
+            startActivity(new Intent(this, LoginActivity.class));
+            finish(); return;
+        }
+
+        tvWelcome = findViewById(R.id.tvWelcome);
+        tvLogout = findViewById(R.id.tvLogout);
+        tvChangePassword = findViewById(R.id.tvChangePassword);
+        rvStudents = findViewById(R.id.rvStudentList);
+        etSearchNameNo = findViewById(R.id.etSearchNameNo);
+        etSearchClass = findViewById(R.id.etSearchClass);
+        btnSortOptions = findViewById(R.id.btnSortOptions);
+
+        rvStudents.setLayoutManager(new LinearLayoutManager(this));
+        adapter = new StudentAdapter(displayList, student -> {
+            interstitialAdManager.showAdIfReady(MainActivity.this);
+            Intent intent = new Intent(MainActivity.this, StudentDetailActivity.class);
+            intent.putExtra("STUDENT_NO", student.getStudentNo());
+            intent.putExtra("STUDENT_NAME", student.getName());
+            intent.putExtra("STUDENT_CLASS", student.getStudentClass());
+            startActivity(intent);
+        });
+        rvStudents.setAdapter(adapter);
+
+        setupSearchAndSort();
+        startListeningStudents();
+        updateTeacherInfo();
+
+        tvChangePassword.setOnClickListener(v -> showChangePasswordDialog());
+        tvLogout.setOnClickListener(v -> {
+            FirebaseAuth.getInstance().signOut();
+            startActivity(new Intent(MainActivity.this, LoginActivity.class));
+            finish();
+        });
+
+        checkPlayStoreUpdate();
+    }
+
+    // YENİ METOD: Play Store In-App Update API Kullanımı
+    private void checkPlayStoreUpdate() {
+        AppUpdateManager manager = AppUpdateManagerFactory.create(this);
+        manager.getAppUpdateInfo().addOnSuccessListener(info -> {
+            if (info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE) {
+                try {
+                    // IMMEDIATE ile öğretmeni tam ekran güncellemeye zorluyoruz
+                    manager.startUpdateFlowForResult(info, AppUpdateType.IMMEDIATE, this, 999);
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+            }
+        });
+    }
+
+    private void startListeningStudents() {
+        if (studentListener != null) studentListener.remove();
+        studentListener = db.collection("Schools").document(schoolID).collection("Students")
+                .addSnapshotListener((value, error) -> {
+                    if (error != null || value == null) return;
+                    allStudents.clear();
+                    for (DocumentSnapshot doc : value.getDocuments()) {
+                        Student s = doc.toObject(Student.class);
+                        if (s != null) { s.setId(doc.getId()); allStudents.add(s); }
+                    }
+                    applySearchAndSort();
+                });
+    }
+
+    private void setupSearchAndSort() {
+        TextWatcher watcher = new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void afterTextChanged(Editable s) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                applySearchAndSort();
+                rvStudents.scrollToPosition(0);
+            }
+        };
+        etSearchNameNo.addTextChangedListener(watcher);
+        etSearchClass.addTextChangedListener(watcher);
+        btnSortOptions.setOnClickListener(v -> showSortPopup());
+
+        etSearchClass.addTextChangedListener(new TextWatcher() {
+            private boolean isUpdating = false;
+
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                if (before > count) {
+                    isUpdating = true;
+                    return;
+                }
+                isUpdating = false;
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                if (isUpdating) {
+                    isUpdating = false;
+                    return;
+                }
+
+                String input = s.toString();
+                if (input.isEmpty()) return;
+
+                isUpdating = true;
+
+                if (input.equals("9")) {
+                    s.append("-");
+                }
+                else if (input.length() == 2 && (input.equals("10") || input.equals("11") || input.equals("12"))) {
+                    s.append("-");
+                }
+
+                isUpdating = false;
+            }
+        });
+    }
+
+    private void showSortPopup() {
+        View popupView = getLayoutInflater().inflate(R.layout.layout_popup_sort, null);
+        popupView.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int exactWidth = popupView.getMeasuredWidth();
+
+        PopupWindow popupWindow = new PopupWindow(popupView, exactWidth, LinearLayout.LayoutParams.WRAP_CONTENT, true);
+        popupWindow.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        popupWindow.setElevation(12f);
+
+        TextView tvSortName = popupView.findViewById(R.id.sortName);
+        TextView tvSortClass = popupView.findViewById(R.id.sortClass);
+        TextView tvSortPos = popupView.findViewById(R.id.sortPos);
+        TextView tvSortNeg = popupView.findViewById(R.id.sortNeg);
+
+        int blue = Color.parseColor("#1A73E8");
+        if (currentSortType == 0) tvSortName.setTextColor(blue);
+        else if (currentSortType == 1) tvSortClass.setTextColor(blue);
+        else if (currentSortType == 2) tvSortPos.setTextColor(blue);
+        else if (currentSortType == 3) tvSortNeg.setTextColor(blue);
+
+        tvSortName.setOnClickListener(v -> { currentSortType = 0; applySearchAndSort(); rvStudents.scrollToPosition(0); popupWindow.dismiss(); });
+        tvSortClass.setOnClickListener(v -> { currentSortType = 1; applySearchAndSort(); rvStudents.scrollToPosition(0); popupWindow.dismiss(); });
+        tvSortPos.setOnClickListener(v -> { currentSortType = 2; applySearchAndSort(); rvStudents.scrollToPosition(0); popupWindow.dismiss(); });
+        tvSortNeg.setOnClickListener(v -> { currentSortType = 3; applySearchAndSort(); rvStudents.scrollToPosition(0); popupWindow.dismiss(); });
+
+        int xOffset = -exactWidth + btnSortOptions.getWidth();
+        popupWindow.showAsDropDown(btnSortOptions, xOffset, 10);
+    }
+
+    private void applySearchAndSort() {
+        Locale tr = new Locale("tr", "TR");
+        String qName = etSearchNameNo.getText().toString().toLowerCase(tr).trim();
+        String qClass = etSearchClass.getText().toString().toLowerCase(tr).trim();
+
+        displayList.clear();
+        if (allStudents.isEmpty()) {
+            adapter.notifyDataSetChanged();
+            return;
+        }
+
+        List<Student> filtered = new ArrayList<>();
+        for (Student s : allStudents) {
+            String name = (s.getName() != null) ? s.getName().toLowerCase(tr) : "";
+            String no = (s.getStudentNo() != null) ? s.getStudentNo() : "";
+            String cls = (s.getStudentClass() != null) ? s.getStudentClass().toLowerCase(tr) : "";
+            if ((name.contains(qName) || no.contains(qName)) && cls.contains(qClass)) {
+                filtered.add(s);
+            }
+        }
+
+        Collections.sort(filtered, (s1, s2) -> {
+            int p1 = s1.getPositiveCount();
+            int p2 = s2.getPositiveCount();
+            int n1 = s1.getNegativeCount();
+            int n2 = s2.getNegativeCount();
+
+            int result;
+            switch (currentSortType) {
+                case 0:
+                    return s1.getName().compareToIgnoreCase(s2.getName());
+
+                case 1:
+                    try {
+                        int num1 = Integer.parseInt(s1.getStudentClass().replaceAll("[^0-9]", ""));
+                        int num2 = Integer.parseInt(s2.getStudentClass().replaceAll("[^0-9]", ""));
+                        if (num1 != num2) return Integer.compare(num1, num2);
+                    } catch (Exception ignored) {}
+
+                    result = s1.getStudentClass().compareToIgnoreCase(s2.getStudentClass());
+                    if (result == 0) return s1.getName().compareToIgnoreCase(s2.getName());
+                    return result;
+
+                case 2:
+                    result = Integer.compare(p2, p1);
+                    if (result == 0) return s1.getName().compareToIgnoreCase(s2.getName());
+                    return result;
+
+                case 3:
+                    result = Integer.compare(n2, n1);
+                    if (result == 0) return s1.getName().compareToIgnoreCase(s2.getName());
+                    return result;
+
+                default:
+                    int t1 = p1 + n1;
+                    int t2 = p2 + n2;
+                    if (t1 != t2) return Integer.compare(t2, t1);
+                    return s1.getName().compareToIgnoreCase(s2.getName());
+            }
+        });
+
+        int limit = Math.min(filtered.size(), 30);
+        for (int i = 0; i < limit; i++) {
+            displayList.add(filtered.get(i));
+        }
+
+        adapter.notifyDataSetChanged();
+    }
+
+    private void updateTeacherInfo() {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user != null && user.getEmail() != null) {
+            db.collection("Schools").document(schoolID).collection("Teachers").document(user.getEmail())
+                    .get().addOnSuccessListener(doc -> {
+                        if (doc.exists()) {
+                            String name = doc.getString("name");
+                            if (name == null) name = user.getEmail();
+
+                            String prefix = "Hoş Geldiniz, ";
+                            String fullText = prefix + name;
+
+                            android.text.SpannableString spannable = new android.text.SpannableString(fullText);
+
+                            spannable.setSpan(
+                                    new android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
+                                    prefix.length(),
+                                    fullText.length(),
+                                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                            );
+
+                            spannable.setSpan(
+                                    new android.text.style.RelativeSizeSpan(1.2f),
+                                    prefix.length(),
+                                    fullText.length(),
+                                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                            );
+
+                            android.util.TypedValue typedValue = new android.util.TypedValue();
+                            getTheme().resolveAttribute(android.R.attr.textColorPrimary, typedValue, true);
+                            int colorPrimary = androidx.core.content.ContextCompat.getColor(this, typedValue.resourceId);
+
+                            spannable.setSpan(
+                                    new android.text.style.ForegroundColorSpan(colorPrimary),
+                                    prefix.length(),
+                                    fullText.length(),
+                                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                            );
+
+                            tvWelcome.setText(spannable);
+                        }
+                    });
+        }
+    }
+
+    private void showChangePasswordDialog() {
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        LayoutInflater inflater = getLayoutInflater();
+        View dialogView = inflater.inflate(R.layout.dialog_change_password, null);
+        builder.setView(dialogView);
+        AlertDialog dialog = builder.create();
+        if (dialog.getWindow() != null) dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        com.google.android.material.textfield.TextInputEditText etNewPassword = dialogView.findViewById(R.id.etNewPassword);
+        Button btnCancel = dialogView.findViewById(R.id.btnCancelPass);
+        Button btnUpdate = dialogView.findViewById(R.id.btnUpdatePass);
+        btnCancel.setOnClickListener(v -> dialog.dismiss());
+        btnUpdate.setOnClickListener(v -> {
+            String newPassword = etNewPassword.getText().toString().trim();
+            if (newPassword.length() < 6) showCustomMessage("Şifre en az 6 karakter olmalıdır!", true);
+            else { updateUserPassword(newPassword); dialog.dismiss(); }
+        });
+        dialog.show();
+    }
+
+    private void updateUserPassword(String newPassword) {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user != null && user.getEmail() != null) {
+            user.updatePassword(newPassword).addOnSuccessListener(aVoid -> {
+                db.collection("Schools").document(schoolID).collection("Teachers").document(user.getEmail())
+                        .update("password", newPassword).addOnSuccessListener(aVoid1 -> showCustomMessage("Şifreniz başarıyla güncellendi!", false));
+            }).addOnFailureListener(e -> showCustomMessage("Lütfen çıkış yapıp tekrar giriş yapın.", true));
+        }
+    }
+
+    private void showCustomMessage(String message, boolean isError) {
+        View rootView = findViewById(android.R.id.content);
+        Snackbar snackbar = Snackbar.make(rootView, message, Snackbar.LENGTH_LONG);
+        if (isError) snackbar.setBackgroundTint(Color.parseColor("#ea4335"));
+        else snackbar.setBackgroundTint(Color.parseColor("#34a853"));
+        snackbar.setTextColor(Color.WHITE);
+        snackbar.show();
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (studentListener != null) studentListener.remove();
+    }
+}

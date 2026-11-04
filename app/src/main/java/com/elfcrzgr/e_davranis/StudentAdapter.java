@@ -40,7 +40,14 @@ public class StudentAdapter extends RecyclerView.Adapter<StudentAdapter.StudentV
 
         String cls = student.getStudentClass() != null ? student.getStudentClass() : "-";
         String no = student.getStudentNo() != null ? student.getStudentNo() : "-";
-        holder.tvStudentDetails.setText(cls + "  •  No: " + no);
+        String bolum = student.getBolum();
+
+        // Bölüm varsa ismin altındaki detaya eklenir
+        if (bolum != null && !bolum.trim().isEmpty()) {
+            holder.tvStudentDetails.setText(bolum + "\n" + cls + "  •  No: " + no);
+        } else {
+            holder.tvStudentDetails.setText(cls + "  •  No: " + no);
+        }
 
         holder.tvPosBadge.setText("+" + student.getPositiveCount());
         holder.tvNegBadge.setText("-" + student.getNegativeCount());

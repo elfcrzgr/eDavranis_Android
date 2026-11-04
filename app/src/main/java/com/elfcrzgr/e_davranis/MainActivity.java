@@ -15,6 +15,7 @@ import android.widget.*;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import com.google.firebase.firestore.FieldValue;
 
 import com.google.android.material.snackbar.Snackbar;
 import com.google.firebase.auth.FirebaseAuth;
@@ -41,6 +42,38 @@ public class MainActivity extends AppCompatActivity {
     private String schoolID = "";
     private InterstitialAdManager interstitialAdManager;
     private ListenerRegistration studentListener;
+
+
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        guncelleOgretmenAktivite(); // Her öne gelişte çağır
+    }
+
+    private void guncelleOgretmenAktivite() {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user != null && user.getEmail() != null) {
+            String email = user.getEmail().toLowerCase().trim();
+
+            SharedPreferences sp = getSharedPreferences("app_prefs", MODE_PRIVATE);
+            long lastTime = sp.getLong("last_active_ping", 0);
+            long now = System.currentTimeMillis();
+
+            // Sadece 30 dakikada bir (1.800.000 ms) Firestore'a istek atar.
+            if (now - lastTime > 30 * 60 * 1000) {
+                Map<String, Object> data = new HashMap<>();
+                data.put("lastActiveAt", FieldValue.serverTimestamp());
+
+                db.collection("Schools").document(schoolID)
+                        .collection("Teachers").document(email)
+                        .update(data)
+                        .addOnSuccessListener(aVoid -> {
+                            sp.edit().putLong("last_active_ping", now).apply();
+                        });
+            }
+        }
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -75,6 +108,7 @@ public class MainActivity extends AppCompatActivity {
             intent.putExtra("STUDENT_NO", student.getStudentNo());
             intent.putExtra("STUDENT_NAME", student.getName());
             intent.putExtra("STUDENT_CLASS", student.getStudentClass());
+            intent.putExtra("STUDENT_GENDER", student.getGender()); // <-- EKLENDİ
             startActivity(intent);
         });
         rvStudents.setAdapter(adapter);

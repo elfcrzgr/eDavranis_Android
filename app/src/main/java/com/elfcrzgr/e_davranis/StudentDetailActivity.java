@@ -30,6 +30,8 @@ public class StudentDetailActivity extends AppCompatActivity implements HistoryA
     private FirebaseAuth mAuth = FirebaseAuth.getInstance();
     private String studentNoStr = "", currentCategory = "", schoolID = "";
     private String currentPhotoUrl = "";
+    private String studentGender = "E";
+
 
     private ListenerRegistration statsListener;
     private ListenerRegistration historyListener;
@@ -58,6 +60,9 @@ public class StudentDetailActivity extends AppCompatActivity implements HistoryA
         ivStudentProfile = findViewById(R.id.ivStudentProfile);
 
         studentNoStr = getIntent().getStringExtra("STUDENT_NO");
+        studentGender = getIntent().getStringExtra("STUDENT_GENDER"); // <-- INTENT'TEN ALINDI
+        if (studentGender == null) studentGender = "E";
+
         tvName.setText(getIntent().getStringExtra("STUDENT_NAME"));
         tvNo.setText(studentNoStr);
         tvClass.setText(getIntent().getStringExtra("STUDENT_CLASS"));
@@ -193,41 +198,94 @@ public class StudentDetailActivity extends AppCompatActivity implements HistoryA
 
     private void refreshOptions(LinearLayout container, String category, BehaviorRecord updateData) {
         container.removeAllViews();
-        String[] standardItems = "Olumlu".equals(category) ?
-                new String[]{ "Derse zamanında gelme", "Aktif derse katılım", "Arkadaşları ile uyum", "Sosyal faaliyetlere katılım", "Okul kurallarına uyma", "Etkili iletişim", "Etkinliklerde görev alma" } :
-                new String[]{ "Kıyafet","Önlük Getirmedi", "Makyaj", "Sakal", "Takı", "Kopya Çekme", "Derse Geç Kalma", "Akran zorbalığı", "Cep telefonu kullanımı", "Dersin huzurunu bozma", "Derste uyuma", "Saygısızca tutum ve davranış" };
 
-        List<String> standardList = Arrays.asList(standardItems);
+        List<String> currentOptions = new ArrayList<>();
+
+        if ("Olumlu".equals(category)) {
+            currentOptions.addAll(Arrays.asList(
+                    "Derse zamanında gelme",
+                    "Ders araç gereçlerini eksiksiz getirme",
+                    "Derse aktif katılım ve özen",
+                    "Atölye / sınıf kurallarına uyma",
+                    "İş sağlığı ve güvenliği kurallarına uyma",
+                    "Arkadaşları ve çevreyle olumlu iletişim",
+                    "Sosyal ve eğitsel faaliyetlere katılım"
+            ));
+        } else {
+            boolean isFemale = studentGender.equalsIgnoreCase("K");
+
+            // Tüm olumsuz seçenekler
+            List<String> allNegatives = Arrays.asList(
+                    "Ders araç gereci getirmeme",
+                    "Önlük getirmeme",
+                    "Kılık kıyafet kurallarına uymama",
+                    "Derse geç kalma",
+                    "İzinsiz cep telefonu kullanımı",
+                    "Dersin / atölyenin huzurunu bozma",
+                    "Derste uyuma / ilgisizlik",
+                    "Saygısızca tutum ve davranış",
+                    "Akran zorbalığı",
+                    "Kopya çekme",
+                    "Makyaj",
+                    "Takı / Aksesuar",
+                    "Sakal / Tıraşsız"
+            );
+
+            for (String opt : allNegatives) {
+                if (isFemale) {
+                    if (!opt.equals("Sakal / Tıraşsız")) {
+                        currentOptions.add(opt);
+                    }
+                } else {
+                    if (!opt.equals("Makyaj") && !opt.equals("Takı / Aksesuar")) {
+                        currentOptions.add(opt);
+                    }
+                }
+            }
+        }
+
         String customBehaviorStr = "";
 
-        // Güncelleme modundaysak ve standart listede olmayan bir not varsa, bunu "Diğer" metni olarak yakalıyoruz
+        // Güncelleme modundaysak ve standart listede olmayan bir kayıt varsa "Diğer" açıklamasına ata
         if (updateData != null && updateData.getBehaviors() != null) {
             for (String b : updateData.getBehaviors()) {
-                if (!standardList.contains(b)) {
+                if (!currentOptions.contains(b)) {
                     customBehaviorStr = b;
                     break;
                 }
             }
         }
 
-        // 1. Standart Checkbox'ları Ekle
-        for (String s : standardItems) {
+        // 1. CheckBox'ları Dinamik Ekle
+        for (String s : currentOptions) {
             MaterialCardView card = new MaterialCardView(this);
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 10, 0, 10);
-            card.setLayoutParams(p); card.setRadius(20f);
-            CheckBox cb = new CheckBox(this); cb.setText(s); cb.setPadding(30, 30, 30, 30);
-            if (updateData != null && updateData.getBehaviors().contains(s)) cb.setChecked(true);
-            card.addView(cb); container.addView(card);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+            p.setMargins(0, 10, 0, 10);
+            card.setLayoutParams(p);
+            card.setRadius(20f);
+            CheckBox cb = new CheckBox(this);
+            cb.setText(s);
+            cb.setPadding(30, 30, 30, 30);
+            if (updateData != null && updateData.getBehaviors() != null && updateData.getBehaviors().contains(s)) {
+                cb.setChecked(true);
+            }
+            card.addView(cb);
+            container.addView(card);
         }
 
-        // 2. "Diğer" Checkbox'ını Ekle
+        // 2. "Diğer" CheckBox'ını Ekle
         MaterialCardView cardOther = new MaterialCardView(this);
-        LinearLayout.LayoutParams pOther = new LinearLayout.LayoutParams(-1, -2); pOther.setMargins(0, 10, 0, 10);
-        cardOther.setLayoutParams(pOther); cardOther.setRadius(20f);
-        CheckBox cbOther = new CheckBox(this); cbOther.setText("Diğer"); cbOther.setPadding(30, 30, 30, 30);
-        cardOther.addView(cbOther); container.addView(cardOther);
+        LinearLayout.LayoutParams pOther = new LinearLayout.LayoutParams(-1, -2);
+        pOther.setMargins(0, 10, 0, 10);
+        cardOther.setLayoutParams(pOther);
+        cardOther.setRadius(20f);
+        CheckBox cbOther = new CheckBox(this);
+        cbOther.setText("Diğer");
+        cbOther.setPadding(30, 30, 30, 30);
+        cardOther.addView(cbOther);
+        container.addView(cardOther);
 
-        // 3. Gizli Açıklama Kutusunu (EditText) Ekle
+        // 3. Açıklama Kutusunu (EditText) Ekle
         EditText etOther = new EditText(this);
         LinearLayout.LayoutParams pEt = new LinearLayout.LayoutParams(-1, -2);
         pEt.setMargins(20, 0, 20, 30);
@@ -237,26 +295,21 @@ public class StudentDetailActivity extends AppCompatActivity implements HistoryA
         etOther.setPadding(30, 30, 30, 30);
         etOther.setMinLines(2);
         etOther.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
-
-        // --- YENİ EKLENEN KISIM: YAZI RENKLERİNİ SABİTLEME ---
-        etOther.setTextColor(android.graphics.Color.BLACK); // İçine yazılan yazı simsiyah olacak
-        etOther.setHintTextColor(android.graphics.Color.DKGRAY); // "Kısaca açıklayınız..." ipucu koyu gri olacak
-
-        etOther.setVisibility(View.GONE); // Başlangıçta gizli
+        etOther.setTextColor(android.graphics.Color.BLACK);
+        etOther.setHintTextColor(android.graphics.Color.DKGRAY);
+        etOther.setVisibility(View.GONE);
         container.addView(etOther);
 
-        // Eğer kayıt güncelleniyorsa ve önceden özel bir not girilmişse, kutuyu açık getir ve yazıyı doldur
         if (!customBehaviorStr.isEmpty()) {
             cbOther.setChecked(true);
             etOther.setText(customBehaviorStr);
             etOther.setVisibility(View.VISIBLE);
         }
 
-        // Tik işaretlendiğinde kutuyu göster, kaldırıldığında gizle ve içini temizle
         cbOther.setOnCheckedChangeListener((buttonView, isChecked) -> {
             etOther.setVisibility(isChecked ? View.VISIBLE : View.GONE);
             if (isChecked) {
-                etOther.requestFocus(); // Klavyeyi açmaya hazırlar
+                etOther.requestFocus();
             } else {
                 etOther.setText("");
             }

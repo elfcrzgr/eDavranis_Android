@@ -1,0 +1,8 @@
+{
+  "name": "edavranis-backend",
+  "private": true,
+  "main": "notify-parents.js",
+  "dependencies": {
+    "firebase-admin": "^12.6.0"
+  }
+}

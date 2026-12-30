@@ -9,3 +9,5 @@ captures/
 .cxx
 caches/
 wrapper/
+backend/serviceAccountKey.json
+backend/node_modules/

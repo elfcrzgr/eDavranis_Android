@@ -1,0 +1,12 @@
+Bu program Mac Saati sunucusuyla aynı yöntemle çalışır: Firebase Cloud Functions kullanmaz, ücretli plan istemez.
+
+1. Firebase Console > e-davranis > Proje ayarları > Servis hesapları > Yeni özel anahtar oluştur.
+2. İnen dosyanın adını serviceAccountKey.json yapıp backend klasörüne koyun. Bu dosyayı GitHub'a yüklemeyin.
+3. iPhone'a kapalıyken bildirim gitmesi için aynı Firebase projesine Apple APNs anahtarını ekleyin. Mac Saati'ndeki Apple takımı kullanılabilir, ama anahtar e-davranis projesine yüklenmelidir.
+4. Mac Saati sunucusu nerede sürekli açıksa bu programı da orada çalıştırın:
+
+   cd backend
+   npm install
+   node notify-parents.js
+
+Program kapanırsa, uygulama kapalıyken bildirim gitmez.

@@ -68,7 +68,8 @@ public final class ParentPush {
                 })
                 .addOnFailureListener(error -> {
                     android.util.Log.e("ParentPush", "Bildirim adresi kaydedilemedi", error);
-                    toast(context, "Bildirim adresi kaydedilemedi.");
+                    String detail = error.getMessage() != null ? error.getMessage() : "bilinmeyen hata";
+                    toast(context, "Bildirim adresi kaydedilemedi: " + detail);
                 });
     }
 

@@ -8,7 +8,7 @@
     android:orientation="vertical"
     android:paddingHorizontal="24dp"
     android:paddingTop="24dp"
-    android:paddingBottom="24dp">
+    android:paddingBottom="40dp">
 
     <Space
         android:layout_width="match_parent"
@@ -41,7 +41,7 @@
         android:textStyle="bold"
         app:backgroundTint="#66BB6A"
         app:cornerRadius="14dp"
-        app:icon="@android:drawable/ic_menu_myplaces"
+        app:icon="@drawable/ic_teacher_login"
         app:iconGravity="textStart"
         app:iconTint="@android:color/white" />
 
@@ -56,7 +56,7 @@
         android:textStyle="bold"
         app:backgroundTint="#66BB6A"
         app:cornerRadius="14dp"
-        app:icon="@android:drawable/ic_menu_myplaces"
+        app:icon="@drawable/ic_parent_login"
         app:iconGravity="textStart"
         app:iconTint="@android:color/white" />
 

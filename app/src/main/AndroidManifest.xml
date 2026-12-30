@@ -28,8 +28,8 @@
             </intent-filter>
         </activity>
 
-        <activity android:name=".LoginActivity" android:exported="false" />
-        <activity android:name=".ParentLoginActivity" android:exported="false" />
+        <activity android:name=".LoginActivity" android:exported="false" android:theme="@style/Theme.EDavranis.Light" />
+        <activity android:name=".ParentLoginActivity" android:exported="false" android:theme="@style/Theme.EDavranis.Light" />
         <activity android:name=".ParentActivity" android:exported="false" android:theme="@style/Theme.EDavranis.Light" />
         <activity android:name=".PhotoPopupActivity" android:theme="@style/Theme.App.Translucent" />
         <activity android:name=".MainActivity" android:exported="false" android:theme="@style/Theme.EDavranis.Light" />

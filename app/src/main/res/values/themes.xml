@@ -7,10 +7,8 @@
     <style name="Theme.EDavranis.Light" parent="Theme.Material3.Light.NoActionBar">
         <item name="android:windowBackground">#F8F9FA</item>
         <item name="colorSurface">#FFFFFF</item>
-        <item name="android:textColorPrimary">#202124</item>
-        <item name="android:textColorSecondary">#5F6368</item>
-        <item name="actionOverflowMenuStyle">@style/ParentOverflowMenu</item>
-        <item name="popupMenuStyle">@style/ParentOverflowMenu</item>
+        <item name="android:textColorPrimary">@color/text_primary_dark</item>
+        <item name="android:textColorSecondary">@color/text_secondary_dark</item>
     </style>
 
     <style name="Theme.EDavranis.Root" parent="Theme.Material3.Dark.NoActionBar">

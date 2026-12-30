@@ -375,6 +375,7 @@ public class MainActivity extends AppCompatActivity {
         if (user != null && user.getEmail() != null) {
             db.collection("Schools").document(schoolID).collection("Teachers").document(user.getEmail())
                     .get().addOnSuccessListener(doc -> {
+                        if (isFinishing() || isDestroyed() || tvWelcome == null) return;
                         if (doc.exists()) {
                             String name = doc.getString("name");
                             if (name == null) name = user.getEmail();
@@ -400,7 +401,9 @@ public class MainActivity extends AppCompatActivity {
 
                             android.util.TypedValue typedValue = new android.util.TypedValue();
                             getTheme().resolveAttribute(android.R.attr.textColorPrimary, typedValue, true);
-                            int colorPrimary = androidx.core.content.ContextCompat.getColor(this, typedValue.resourceId);
+                            int colorPrimary = typedValue.resourceId != 0
+                                    ? androidx.core.content.ContextCompat.getColor(this, typedValue.resourceId)
+                                    : typedValue.data;
 
                             spannable.setSpan(
                                     new android.text.style.ForegroundColorSpan(colorPrimary),

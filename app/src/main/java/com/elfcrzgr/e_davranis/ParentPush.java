@@ -42,8 +42,10 @@ public final class ParentPush {
         if (!SessionHelper.isParent(context)) return;
         FirebaseMessaging.getInstance().getToken()
                 .addOnSuccessListener(token -> saveToken(context, token))
-                .addOnFailureListener(error ->
-                        android.util.Log.e("ParentPush", "Bildirim adresi alınamadı", error));
+                .addOnFailureListener(error -> {
+                    android.util.Log.e("ParentPush", "Bildirim adresi alınamadı", error);
+                    toast(context, "Bildirim adresi alınamadı.");
+                });
     }
 
     public static void saveToken(Context context, String token) {
@@ -60,10 +62,19 @@ public final class ParentPush {
                 .collection("Schools").document(schoolID)
                 .collection("Parents").document(user.getUid())
                 .set(data, SetOptions.merge())
-                .addOnSuccessListener(unused ->
-                        android.util.Log.d("ParentPush", "Bildirim adresi kaydedildi"))
-                .addOnFailureListener(error ->
-                        android.util.Log.e("ParentPush", "Bildirim adresi kaydedilemedi", error));
+                .addOnSuccessListener(unused -> {
+                    android.util.Log.d("ParentPush", "Bildirim adresi kaydedildi");
+                    toast(context, "Bildirim adresi kaydedildi.");
+                })
+                .addOnFailureListener(error -> {
+                    android.util.Log.e("ParentPush", "Bildirim adresi kaydedilemedi", error);
+                    toast(context, "Bildirim adresi kaydedilemedi.");
+                });
+    }
+
+    private static void toast(Context context, String text) {
+        android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+        handler.post(() -> android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_LONG).show());
     }
 
     public static void show(Context context, String title, String body) {

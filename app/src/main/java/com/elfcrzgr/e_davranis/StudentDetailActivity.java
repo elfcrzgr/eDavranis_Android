@@ -1,9 +1,12 @@
 package com.elfcrzgr.e_davranis;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.LayoutInflater;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.view.View;
 import android.widget.*;
 import androidx.appcompat.app.AlertDialog;
@@ -15,8 +18,10 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.bumptech.glide.Glide;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.card.MaterialCardView;
+import com.google.firebase.Timestamp;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.*;
+import java.security.SecureRandom;
 import java.util.*;
 
 public class StudentDetailActivity extends AppCompatActivity implements HistoryAdapter.OnActionCallback {
@@ -43,8 +48,7 @@ public class StudentDetailActivity extends AppCompatActivity implements HistoryA
 
         BannerAdHelper.attach(findViewById(R.id.adContainerDetail));
 
-        SharedPreferences pref = getSharedPreferences("AppPrefs", MODE_PRIVATE);
-        schoolID = pref.getString("schoolID", "");
+        schoolID = SessionHelper.schoolId(this);
 
         Toolbar toolbar = findViewById(R.id.toolbarDetail);
         setSupportActionBar(toolbar);
@@ -89,6 +93,57 @@ public class StudentDetailActivity extends AppCompatActivity implements HistoryA
         fetchRealtimeHistory();
 
         findViewById(R.id.btnInputInfo).setOnClickListener(v -> openSheet(null));
+    }
+
+    @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        if (!SessionHelper.canCreateInviteCode()) return true;
+        getMenuInflater().inflate(R.menu.student_detail_menu, menu);
+        return true;
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(MenuItem item) {
+        if (item.getItemId() == R.id.action_invite_code) {
+            createInviteCode();
+            return true;
+        }
+        return super.onOptionsItemSelected(item);
+    }
+
+    private void createInviteCode() {
+        if (schoolID.isEmpty() || studentNoStr == null || studentNoStr.isEmpty()) return;
+        String letters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+        SecureRandom random = new SecureRandom();
+        StringBuilder code = new StringBuilder();
+        for (int i = 0; i < 8; i++) {
+            code.append(letters.charAt(random.nextInt(letters.length())));
+        }
+        Date expires = new Date(System.currentTimeMillis() + 90L * 24 * 60 * 60 * 1000);
+        Map<String, Object> data = new HashMap<>();
+        data.put("studentNo", studentNoStr);
+        data.put("expiresAt", new Timestamp(expires));
+
+        db.collection("Schools").document(schoolID)
+                .collection("InviteCodes").document(code.toString())
+                .set(data)
+                .addOnCompleteListener(task -> {
+                    String message;
+                    if (!task.isSuccessful()) {
+                        Exception error = task.getException();
+                        message = "Hata: " + (error != null && error.getLocalizedMessage() != null
+                                ? error.getLocalizedMessage() : "Davet kodu oluşturulamadı.");
+                    } else {
+                        ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Davet Kodu", code.toString()));
+                        message = code + "\nKopyalandı. 90 gün geçerli, tek kullanımlık.";
+                    }
+                    new AlertDialog.Builder(this)
+                            .setTitle("Davet Kodu")
+                            .setMessage(message)
+                            .setPositiveButton("Tamam", null)
+                            .show();
+                });
     }
 
     private void observeStudentStats() {

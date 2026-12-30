@@ -31,7 +31,9 @@ public final class BannerAdHelper {
                 @Override public void onAdLeftApplication(@NonNull LevelPlayAdInfo adInfo) {}
             });
             container.removeAllViews();
-            container.addView(banner);
+            container.addView(banner, new ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT));
             banner.loadAd();
         });
     }

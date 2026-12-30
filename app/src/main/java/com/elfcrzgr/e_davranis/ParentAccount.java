@@ -1,0 +1,112 @@
+package com.elfcrzgr.e_davranis;
+
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.DocumentReference;
+import com.google.firebase.firestore.FieldValue;
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.Source;
+import com.google.firebase.firestore.WriteBatch;
+
+import java.util.HashMap;
+import java.util.Map;
+
+public final class ParentAccount {
+
+    public interface Callback {
+        void onDone(String errorMessage);
+    }
+
+    private ParentAccount() {}
+
+    public static void redeem(String schoolId, String code, Callback done) {
+        String clean = SessionHelper.sanitizeInvite(code);
+        String invalid = "Davet kodu geçersiz, kullanılmış veya süresi dolmuş.";
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (clean.isEmpty() || schoolId == null || schoolId.isEmpty() || user == null) {
+            done.onDone(invalid);
+            return;
+        }
+
+        FirebaseFirestore db = FirebaseFirestore.getInstance();
+        DocumentReference school = db.collection("Schools").document(schoolId);
+        DocumentReference codeRef = school.collection("InviteCodes").document(clean);
+
+        codeRef.get(Source.SERVER).addOnCompleteListener(task -> {
+            if (!task.isSuccessful() || task.getResult() == null) {
+                done.onDone(invalid);
+                return;
+            }
+            String studentNo = task.getResult().getString("studentNo");
+            if (studentNo == null) {
+                done.onDone(invalid);
+                return;
+            }
+
+            Map<String, Object> parentData = new HashMap<>();
+            parentData.put("email", user.getEmail() != null ? user.getEmail() : "");
+            parentData.put("studentNos", FieldValue.arrayUnion(studentNo));
+            parentData.put("lastCode", clean);
+
+            WriteBatch batch = db.batch();
+            batch.set(school.collection("Parents").document(user.getUid()), parentData,
+                    com.google.firebase.firestore.SetOptions.merge());
+            batch.update(codeRef, "usedBy", user.getUid());
+            batch.commit().addOnCompleteListener(commit ->
+                    done.onDone(commit.isSuccessful() ? null : invalid));
+        });
+    }
+
+    public static void deleteParent(String schoolId, Callback done) {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (schoolId == null || schoolId.isEmpty() || user == null || user.getEmail() == null) {
+            done.onDone("Oturum bulunamadı.");
+            return;
+        }
+
+        long lastSignIn = 0;
+        if (user.getMetadata() != null) {
+            lastSignIn = user.getMetadata().getLastSignInTimestamp();
+        }
+        if (lastSignIn <= 0 || System.currentTimeMillis() - lastSignIn >= 240_000L) {
+            done.onDone("Güvenlik için çıkış yapıp tekrar giriş yapın, sonra hesabı silin.");
+            return;
+        }
+
+        String email = user.getEmail();
+        FirebaseFirestore db = FirebaseFirestore.getInstance();
+        db.collection("Schools").document(schoolId)
+                .collection("Parents").document(user.getUid())
+                .delete()
+                .addOnCompleteListener(deleteTask -> {
+                    if (!deleteTask.isSuccessful()) {
+                        Exception error = deleteTask.getException();
+                        done.onDone(error != null && error.getMessage() != null
+                                ? error.getMessage()
+                                : "Hesap silinemedi.");
+                        return;
+                    }
+                    db.collection("Schools").document(schoolId)
+                            .collection("Teachers").document(email)
+                            .get(Source.SERVER)
+                            .addOnCompleteListener(teacherTask -> {
+                                if (teacherTask.isSuccessful()
+                                        && teacherTask.getResult() != null
+                                        && teacherTask.getResult().exists()) {
+                                    done.onDone(null);
+                                    return;
+                                }
+                                user.delete().addOnCompleteListener(authDelete -> {
+                                    if (authDelete.isSuccessful()) {
+                                        done.onDone(null);
+                                    } else {
+                                        Exception error = authDelete.getException();
+                                        done.onDone(error != null && error.getMessage() != null
+                                                ? error.getMessage()
+                                                : "Hesap silinemedi.");
+                                    }
+                                });
+                            });
+                });
+    }
+}

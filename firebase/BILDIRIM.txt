@@ -1,0 +1,4 @@
+Kapalı uygulamaya bildirim için Cloud Functions kullanmayın. Ücretsiz Spark planında Functions çalışmaz.
+
+Mac Saati ile aynı yöntem: backend/notify-parents.js
+Ayrıntı: backend/CALISTIR.txt

@@ -1,0 +1,17 @@
+Veli telefonu bildirim adresini kaydedemiyorsa Firestore kuralları yeni alanları reddediyor olabilir.
+
+Firebase Console > Firestore Database > Rules bölümünü açın.
+Parents belgesine yazmaya izin veren kurala şu alanları ekleyin:
+fcmToken, fcmTokens, platform
+
+Örnek:
+match /Schools/{schoolId}/Parents/{parentId} {
+  allow read: if request.auth != null && request.auth.uid == parentId;
+  allow create, update: if request.auth != null
+    && request.auth.uid == parentId
+    && request.resource.data.diff(resource.data).affectedKeys()
+      .hasOnly(['email', 'studentNos', 'lastCode', 'fcmToken', 'fcmTokens', 'platform']);
+}
+
+Mevcut kurallarınız farklıysa yalnızca bu üç alanı ekleyin, diğer kuralları silmeyin.
+Publish düğmesine basın.

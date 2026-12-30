@@ -5,7 +5,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:fitsSystemWindows="true"
-    android:background="?android:attr/windowBackground">
+    android:background="#F8F9FA">
 
     <androidx.appcompat.widget.Toolbar
         android:id="@+id/toolbarDetail"
@@ -16,7 +16,7 @@
         app:navigationIconTint="?android:attr/textColorPrimary"
         app:title="Öğrenci Bilgileri"
         app:titleTextColor="?android:attr/textColorPrimary"
-        android:background="?attr/colorSurface" />
+        android:background="#FFFFFF" />
 
     <LinearLayout
         android:id="@+id/llHeader"
@@ -199,29 +199,34 @@
         android:paddingHorizontal="12dp"
         android:clipToPadding="false"
         app:layout_constraintTop_toBottomOf="@id/llHeader"
-        app:layout_constraintBottom_toTopOf="@id/btnInputInfo" />
+        app:layout_constraintBottom_toTopOf="@id/btnInputInfo"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
 
     <Button
         android:id="@+id/btnInputInfo"
-        android:layout_width="match_parent"
-        android:layout_height="60dp"
+        android:layout_width="0dp"
+        android:layout_height="55dp"
+        android:layout_marginHorizontal="20dp"
+        android:layout_marginTop="10dp"
+        android:layout_marginBottom="10dp"
         android:backgroundTint="#66BB6A"
         android:text="BİLGİ GİRİŞİ"
         android:textSize="16sp"
+        android:textStyle="bold"
         android:textColor="@android:color/white"
-        android:insetBottom="0dp"
-        app:cornerRadius="0dp"
+        app:cornerRadius="12dp"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintBottom_toTopOf="@id/adContainerDetail" />
 
-    <LinearLayout
+    <FrameLayout
         android:id="@+id/adContainerDetail"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:minHeight="50dp"
-        android:gravity="center"
-        android:background="?attr/colorSurface"
-        android:elevation="8dp"
-        app:layout_constraintBottom_toBottomOf="parent">
-    </LinearLayout>
+        android:layout_width="0dp"
+        android:layout_height="50dp"
+        android:background="#F8F9FA"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

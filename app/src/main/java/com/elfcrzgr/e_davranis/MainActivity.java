@@ -57,8 +57,9 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void guncelleOgretmenAktivite() {
+        if (SessionHelper.isParent(this)) return;
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
-        if (user != null && user.getEmail() != null) {
+        if (user != null && user.getEmail() != null && !schoolID.isEmpty()) {
             String email = user.getEmail().toLowerCase().trim();
 
             SharedPreferences sp = getSharedPreferences("app_prefs", MODE_PRIVATE);
@@ -83,20 +84,26 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        if (SessionHelper.isParent(this) && SessionHelper.homeIntent(this) != null) {
+            startActivity(new Intent(this, ParentActivity.class));
+            finish();
+            return;
+        }
+
+        schoolID = SessionHelper.schoolId(this);
+
+        if (schoolID.isEmpty() || FirebaseAuth.getInstance().getCurrentUser() == null) {
+            startActivity(SessionHelper.loginIntent(this));
+            finish(); return;
+        }
+
         setContentView(R.layout.activity_main);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN);
 
         // MobileAds.initialize(...) ve mAdView.loadAd(...) SİLİNDİ
         BannerAdHelper.attach(findViewById(R.id.adContainerMain));
         interstitialAdManager = new InterstitialAdManager();
-
-        SharedPreferences pref = getSharedPreferences("AppPrefs", MODE_PRIVATE);
-        schoolID = pref.getString("schoolID", "");
-
-        if (schoolID.isEmpty()) {
-            startActivity(new Intent(this, LoginActivity.class));
-            finish(); return;
-        }
 
         tvWelcome = findViewById(R.id.tvWelcome);
         tvLogout = findViewById(R.id.tvLogout);
@@ -125,8 +132,10 @@ public class MainActivity extends AppCompatActivity {
 
         tvChangePassword.setOnClickListener(v -> showChangePasswordDialog());
         tvLogout.setOnClickListener(v -> {
-            FirebaseAuth.getInstance().signOut();
-            startActivity(new Intent(MainActivity.this, LoginActivity.class));
+            SessionHelper.logout(this);
+            Intent intent = SessionHelper.loginIntent(this);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            startActivity(intent);
             finish();
         });
 
@@ -352,7 +361,8 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        int limit = Math.min(filtered.size(), 30);
+        boolean searching = !qName.isEmpty() || !qClass.isEmpty();
+        int limit = searching ? filtered.size() : Math.min(filtered.size(), 20);
         for (int i = 0; i < limit; i++) {
             displayList.add(filtered.get(i));
         }
@@ -412,26 +422,84 @@ public class MainActivity extends AppCompatActivity {
         builder.setView(dialogView);
         AlertDialog dialog = builder.create();
         if (dialog.getWindow() != null) dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        com.google.android.material.textfield.TextInputEditText etCurrentPassword = dialogView.findViewById(R.id.etCurrentPassword);
         com.google.android.material.textfield.TextInputEditText etNewPassword = dialogView.findViewById(R.id.etNewPassword);
+        com.google.android.material.textfield.TextInputEditText etConfirmPassword = dialogView.findViewById(R.id.etConfirmPassword);
+        TextView tvDemoWarning = dialogView.findViewById(R.id.tvDemoPasswordWarning);
         Button btnCancel = dialogView.findViewById(R.id.btnCancelPass);
         Button btnUpdate = dialogView.findViewById(R.id.btnUpdatePass);
+
+        boolean demo = SessionHelper.isDemoTeacher();
+        if (demo) {
+            tvDemoWarning.setVisibility(View.VISIBLE);
+            etCurrentPassword.setEnabled(false);
+            etNewPassword.setEnabled(false);
+            etConfirmPassword.setEnabled(false);
+            btnUpdate.setEnabled(false);
+        }
+
         btnCancel.setOnClickListener(v -> dialog.dismiss());
-        btnUpdate.setOnClickListener(v -> {
-            String newPassword = etNewPassword.getText().toString().trim();
-            if (newPassword.length() < 6) showCustomMessage("Şifre en az 6 karakter olmalıdır!", true);
-            else { updateUserPassword(newPassword); dialog.dismiss(); }
-        });
+        btnUpdate.setOnClickListener(v -> updatePasswordWithReauth(
+                dialog,
+                etCurrentPassword.getText() == null ? "" : etCurrentPassword.getText().toString(),
+                etNewPassword.getText() == null ? "" : etNewPassword.getText().toString(),
+                etConfirmPassword.getText() == null ? "" : etConfirmPassword.getText().toString(),
+                btnUpdate));
         dialog.show();
     }
 
-    private void updateUserPassword(String newPassword) {
+    private void updatePasswordWithReauth(AlertDialog dialog, String currentPassword, String newPassword,
+                                          String confirmPassword, Button btnUpdate) {
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
-        if (user != null && user.getEmail() != null) {
-            user.updatePassword(newPassword).addOnSuccessListener(aVoid -> {
-                db.collection("Schools").document(schoolID).collection("Teachers").document(user.getEmail())
-                        .update("password", newPassword).addOnSuccessListener(aVoid1 -> showCustomMessage("Şifreniz başarıyla güncellendi!", false));
-            }).addOnFailureListener(e -> showCustomMessage("Lütfen çıkış yapıp tekrar giriş yapın.", true));
+        if (user == null || user.getEmail() == null) return;
+
+        if (SessionHelper.isDemoTeacher()) {
+            showCustomMessage("Demo hesabı üzerinden şifre değiştirme işlemi yapılamaz.", true);
+            return;
         }
+
+        String cleanCurrentPassword = currentPassword.trim();
+        String cleanNewPassword = newPassword.trim();
+
+        if (cleanCurrentPassword.isEmpty()) {
+            showCustomMessage("Lütfen mevcut şifrenizi girin.", true);
+            return;
+        }
+        if (cleanNewPassword.isEmpty()) {
+            showCustomMessage("Lütfen yeni şifrenizi girin.", true);
+            return;
+        }
+        if (cleanNewPassword.length() < 6) {
+            showCustomMessage("Güvenliğiniz için yeni şifre en az 6 karakter olmalıdır.", true);
+            return;
+        }
+        if (!newPassword.equals(confirmPassword)) {
+            showCustomMessage("Girdiğiniz yeni şifreler birbiriyle eşleşmiyor.", true);
+            return;
+        }
+
+        btnUpdate.setEnabled(false);
+        com.google.firebase.auth.AuthCredential credential =
+                com.google.firebase.auth.EmailAuthProvider.getCredential(user.getEmail(), cleanCurrentPassword);
+        user.reauthenticate(credential).addOnCompleteListener(authTask -> {
+            if (!authTask.isSuccessful()) {
+                btnUpdate.setEnabled(true);
+                showCustomMessage("Mevcut şifreniz hatalı. Lütfen kontrol edip tekrar deneyin.", true);
+                return;
+            }
+            user.updatePassword(cleanNewPassword).addOnCompleteListener(updateTask -> {
+                btnUpdate.setEnabled(true);
+                if (!updateTask.isSuccessful()) {
+                    Exception error = updateTask.getException();
+                    String detail = error != null && error.getLocalizedMessage() != null
+                            ? error.getLocalizedMessage() : "";
+                    showCustomMessage("Şifre güncellenemedi: " + detail, true);
+                } else {
+                    showCustomMessage("Şifreniz başarıyla güncellendi! Artık yeni şifrenizle devam edebilirsiniz.", false);
+                    dialog.dismiss();
+                }
+            });
+        });
     }
 
     private void showCustomMessage(String message, boolean isError) {

@@ -1,5 +1,6 @@
 package com.elfcrzgr.e_davranis;
 
+import android.graphics.Color;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -8,6 +9,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
+import com.google.android.material.card.MaterialCardView;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
@@ -17,6 +19,7 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.ViewHold
     private List<BehaviorRecord> list;
     private String currentEmail;
     private OnActionCallback callback;
+    private boolean readOnly;
 
     public interface OnActionCallback {
         void onDelete(BehaviorRecord record);
@@ -24,9 +27,14 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.ViewHold
     }
 
     public HistoryAdapter(List<BehaviorRecord> list, String email, OnActionCallback callback) {
+        this(list, email, callback, false);
+    }
+
+    public HistoryAdapter(List<BehaviorRecord> list, String email, OnActionCallback callback, boolean readOnly) {
         this.list = list;
         this.currentEmail = email;
         this.callback = callback;
+        this.readOnly = readOnly;
     }
 
     @NonNull
@@ -42,34 +50,43 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.ViewHold
         SimpleDateFormat sdf = new SimpleDateFormat("dd MMMM yyyy, HH:mm", new Locale("tr"));
 
         holder.date.setText(sdf.format(new Date(r.getTimestamp())));
-        holder.cat.setText(r.getCategory());
-        holder.behaviors.setText(String.join(", ", r.getBehaviors()));
+        holder.cat.setText(r.getCategory() != null ? r.getCategory() : "");
+        holder.behaviors.setText(r.getBehaviors() != null ? String.join(", ", r.getBehaviors()) : "");
 
-        // ÖĞRETMEN ADI DÜZELTME
         String name = (r.getTeacherName() != null && !r.getTeacherName().isEmpty()) ? r.getTeacherName() : r.getTeacherEmail();
-        holder.teacher.setText("Öğretmen: " + name);
+        holder.teacher.setText("Öğretmen: " + (name != null ? name : ""));
 
-        // --- GECE/GÜNDÜZ MODU KONTROLÜ VE DİNAMİK RENKLER ---
         boolean isDarkMode = (holder.itemView.getContext().getResources().getConfiguration().uiMode &
                 android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
 
-        // Gece modunda parlayan açık (neon) tonlar, gündüz modunda standart koyu tonlar
-        int colorPositive = isDarkMode ? 0xFF81C784 : 0xFF43A047; // Açık Yeşil / Standart Yeşil
-        int colorNegative = isDarkMode ? 0xFFE57373 : 0xFFE53935; // Açık Kırmızı / Standart Kırmızı
-        int colorTeacher  = isDarkMode ? 0xFF64B5F6 : 0xFF1A73E8; // Açık Mavi  / Standart Mavi
+        int colorPositive = isDarkMode ? 0xFF81C784 : 0xFF43A047;
+        int colorNegative = isDarkMode ? 0xFFE57373 : 0xFFE53935;
+        int colorTeacher  = isDarkMode ? 0xFF64B5F6 : 0xFF1A73E8;
 
-        // Dinamik renkleri uygula
-        holder.cat.setTextColor("Olumlu".equals(r.getCategory()) ? colorPositive : colorNegative);
+        boolean positive = "Olumlu".equals(r.getCategory());
+        holder.cat.setTextColor(positive ? colorPositive : colorNegative);
         holder.teacher.setTextColor(colorTeacher);
 
-        if (r.getTeacherEmail() != null && r.getTeacherEmail().equalsIgnoreCase(currentEmail)) {
-            holder.actionGroup.setVisibility(View.VISIBLE);
-        } else {
-            holder.actionGroup.setVisibility(View.GONE);
+        if (holder.itemView instanceof MaterialCardView) {
+            MaterialCardView card = (MaterialCardView) holder.itemView;
+            if (readOnly) {
+                card.setCardBackgroundColor(Color.parseColor(positive ? "#E8F5E9" : "#FFEBEE"));
+            }
         }
 
-        holder.btnDelete.setOnClickListener(v -> callback.onDelete(r));
-        holder.btnUpdate.setOnClickListener(v -> callback.onUpdate(r));
+        boolean canEdit = !readOnly
+                && callback != null
+                && r.getTeacherEmail() != null
+                && currentEmail != null
+                && r.getTeacherEmail().equalsIgnoreCase(currentEmail);
+        holder.actionGroup.setVisibility(canEdit ? View.VISIBLE : View.GONE);
+
+        holder.btnDelete.setOnClickListener(v -> {
+            if (callback != null) callback.onDelete(r);
+        });
+        holder.btnUpdate.setOnClickListener(v -> {
+            if (callback != null) callback.onUpdate(r);
+        });
     }
     @Override
     public int getItemCount() { return list.size(); }

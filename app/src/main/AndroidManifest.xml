@@ -19,7 +19,7 @@
         android:theme="@style/Theme.EDavranis">
 
         <activity
-            android:name=".LoginActivity"
+            android:name=".RootLoginActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -27,6 +27,9 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".LoginActivity" android:exported="false" />
+        <activity android:name=".ParentLoginActivity" android:exported="false" />
+        <activity android:name=".ParentActivity" android:exported="false" />
         <activity android:name=".PhotoPopupActivity" android:theme="@style/Theme.App.Translucent" />
         <activity android:name=".MainActivity" android:exported="false" />
         <activity android:name=".StudentDetailActivity" android:exported="false" android:theme="@style/Theme.EDavranis" />

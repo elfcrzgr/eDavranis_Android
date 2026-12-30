@@ -40,7 +40,10 @@ public final class ParentPush {
 
     public static void saveCurrentToken(Context context) {
         if (!SessionHelper.isParent(context)) return;
-        FirebaseMessaging.getInstance().getToken().addOnSuccessListener(token -> saveToken(context, token));
+        FirebaseMessaging.getInstance().getToken()
+                .addOnSuccessListener(token -> saveToken(context, token))
+                .addOnFailureListener(error ->
+                        android.util.Log.e("ParentPush", "Bildirim adresi alınamadı", error));
     }
 
     public static void saveToken(Context context, String token) {
@@ -56,7 +59,11 @@ public final class ParentPush {
         FirebaseFirestore.getInstance()
                 .collection("Schools").document(schoolID)
                 .collection("Parents").document(user.getUid())
-                .set(data, SetOptions.merge());
+                .set(data, SetOptions.merge())
+                .addOnSuccessListener(unused ->
+                        android.util.Log.d("ParentPush", "Bildirim adresi kaydedildi"))
+                .addOnFailureListener(error ->
+                        android.util.Log.e("ParentPush", "Bildirim adresi kaydedilemedi", error));
     }
 
     public static void show(Context context, String title, String body) {

@@ -30,21 +30,31 @@ db.collectionGroup("Behaviors").onSnapshot(async (snapshot) => {
     const schoolId = doc.ref.parent.parent && doc.ref.parent.parent.id;
     if (!studentNo || !schoolId) continue;
 
-    const parents = await db.collection("Schools").doc(schoolId)
-      .collection("Parents")
-      .where("studentNos", "array-contains", studentNo)
-      .get();
+    const parentDocs = new Map();
+    const lookups = [studentNo];
+    if (/^\d+$/.test(studentNo)) lookups.push(Number(studentNo));
+    for (const lookup of lookups) {
+      const snap = await db.collection("Schools").doc(schoolId)
+        .collection("Parents")
+        .where("studentNos", "array-contains", lookup)
+        .get();
+      snap.forEach((parentDoc) => parentDocs.set(parentDoc.id, parentDoc));
+    }
 
     const tokens = [];
-    parents.forEach((parentDoc) => {
+    parentDocs.forEach((parentDoc) => {
       const parent = parentDoc.data() || {};
       if (Array.isArray(parent.fcmTokens)) tokens.push(...parent.fcmTokens);
       if (parent.fcmToken) tokens.push(parent.fcmToken);
     });
 
     const uniqueTokens = [...new Set(tokens.filter(Boolean))];
+    if (parentDocs.size === 0) {
+      console.log(`Bu öğrenciye bağlı veli kaydı yok: ${schoolId} / ${studentNo}`);
+      continue;
+    }
     if (uniqueTokens.length === 0) {
-      console.log(`Veli token yok: ${schoolId} / ${studentNo}`);
+      console.log(`Veli bulundu ama telefon bildirim adresi kaydetmemiş: ${schoolId} / ${studentNo}`);
       continue;
     }
 

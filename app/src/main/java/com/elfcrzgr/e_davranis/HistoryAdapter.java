@@ -57,23 +57,16 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.ViewHold
         holder.teacher.setText("Öğretmen: " + (name != null ? name : ""));
 
         boolean positive = "Olumlu".equals(r.getCategory());
-        boolean isDarkMode = !readOnly && (holder.itemView.getContext().getResources().getConfiguration().uiMode &
-                android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
 
-        int colorPositive = isDarkMode ? 0xFF81C784 : 0xFF43A047;
-        int colorNegative = isDarkMode ? 0xFFE57373 : 0xFFE53935;
-        int colorTeacher  = isDarkMode ? 0xFF64B5F6 : 0xFF1A73E8;
+        holder.date.setTextColor(0xFF888888);
+        holder.cat.setTextColor(positive ? 0xFF43A047 : 0xFFE53935);
+        holder.behaviors.setTextColor(0xFF000000);
+        holder.teacher.setTextColor(0xFF1A73E8);
 
-        holder.cat.setTextColor(positive ? colorPositive : colorNegative);
-        holder.teacher.setTextColor(colorTeacher);
-
-        if (readOnly) {
-            holder.date.setTextColor(0xFF888888);
-            holder.behaviors.setTextColor(0xFF000000);
-            if (holder.itemView instanceof MaterialCardView) {
-                ((MaterialCardView) holder.itemView).setCardBackgroundColor(
-                        Color.parseColor(positive ? "#E8F5E9" : "#FFEBEE"));
-            }
+        if (holder.itemView instanceof MaterialCardView) {
+            MaterialCardView card = (MaterialCardView) holder.itemView;
+            card.setCardBackgroundColor(Color.parseColor(positive ? "#E8F5E9" : "#FFEBEE"));
+            card.setStrokeWidth(0);
         }
 
         boolean canEdit = !readOnly

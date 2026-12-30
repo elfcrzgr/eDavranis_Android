@@ -59,6 +59,30 @@ public final class ParentPush {
                 .set(data, SetOptions.merge());
     }
 
+    public static void show(Context context, String title, String body) {
+        ensureChannel(context);
+        android.content.Intent intent = new android.content.Intent(context, RootLoginActivity.class);
+        intent.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        android.app.PendingIntent pendingIntent = android.app.PendingIntent.getActivity(
+                context, 0, intent,
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
+
+        androidx.core.app.NotificationCompat.Builder builder =
+                new androidx.core.app.NotificationCompat.Builder(context, CHANNEL_ID)
+                        .setSmallIcon(R.mipmap.ic_launcher)
+                        .setContentTitle(title)
+                        .setContentText(body)
+                        .setStyle(new androidx.core.app.NotificationCompat.BigTextStyle().bigText(body))
+                        .setAutoCancel(true)
+                        .setPriority(androidx.core.app.NotificationCompat.PRIORITY_HIGH)
+                        .setContentIntent(pendingIntent);
+        try {
+            androidx.core.app.NotificationManagerCompat.from(context)
+                    .notify((int) System.currentTimeMillis(), builder.build());
+        } catch (SecurityException ignored) {
+        }
+    }
+
     public static void ensureChannel(Context context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager manager = context.getSystemService(NotificationManager.class);

@@ -28,7 +28,9 @@ import com.google.firebase.firestore.ListenerRegistration;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public class ParentActivity extends AppCompatActivity {
 
@@ -50,6 +52,9 @@ public class ParentActivity extends AppCompatActivity {
     private ListenerRegistration parentListener;
     private ListenerRegistration statsListener;
     private ListenerRegistration historyListener;
+    private final List<ListenerRegistration> alertListeners = new ArrayList<>();
+    private final Set<String> knownBehaviorIds = new HashSet<>();
+    private final Set<String> primedStudents = new HashSet<>();
     private boolean spinnerReady = false;
 
     @Override
@@ -170,7 +175,38 @@ public class ParentActivity extends AppCompatActivity {
                         }
                     }
                     renderStudents();
+                    watchNewBehaviors();
                 });
+    }
+
+    private void watchNewBehaviors() {
+        for (ListenerRegistration listener : alertListeners) listener.remove();
+        alertListeners.clear();
+        primedStudents.clear();
+        knownBehaviorIds.clear();
+        for (String studentNo : studentNos) {
+            ListenerRegistration listener = db.collection("Schools").document(schoolID)
+                    .collection("Behaviors")
+                    .whereEqualTo("studentNo", studentNo)
+                    .addSnapshotListener((value, error) -> {
+                        if (value == null) return;
+                        boolean firstLoad = primedStudents.add(studentNo);
+                        for (DocumentSnapshot doc : value.getDocuments()) {
+                            if (!knownBehaviorIds.add(doc.getId()) || firstLoad) continue;
+                            String studentName = doc.getString("studentName");
+                            String category = doc.getString("category");
+                            String teacher = doc.getString("teacherName");
+                            List<String> behaviors = (List<String>) doc.get("behaviors");
+                            String detail = behaviors == null ? "" : android.text.TextUtils.join(", ", behaviors);
+                            String body = (studentName != null ? studentName : "Öğrenciniz")
+                                    + ": " + (category != null ? category : "Davranış")
+                                    + (detail.isEmpty() ? "" : " - " + detail)
+                                    + (teacher != null && !teacher.isEmpty() ? " (" + teacher + ")" : "");
+                            ParentPush.show(this, "E-Davranış", body);
+                        }
+                    });
+            alertListeners.add(listener);
+        }
     }
 
     private void renderStudents() {
@@ -314,6 +350,8 @@ public class ParentActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
         if (parentListener != null) parentListener.remove();
+        for (ListenerRegistration listener : alertListeners) listener.remove();
+        alertListeners.clear();
         stopChildListeners();
     }
 }

@@ -124,7 +124,12 @@ public class ParentActivity extends AppCompatActivity {
         getMenuInflater().inflate(R.menu.parent_menu, menu);
         boolean demo = SessionHelper.isDemoParent();
         menu.findItem(R.id.action_add_child).setVisible(!demo);
-        menu.findItem(R.id.action_delete_account).setVisible(!demo);
+        MenuItem deleteItem = menu.findItem(R.id.action_delete_account);
+        deleteItem.setVisible(!demo);
+        android.text.SpannableString deleteTitle = new android.text.SpannableString("Hesabımı sil");
+        deleteTitle.setSpan(new android.text.style.ForegroundColorSpan(android.graphics.Color.parseColor("#D93025")),
+                0, deleteTitle.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        deleteItem.setTitle(deleteTitle);
         return true;
     }
 

@@ -21,7 +21,7 @@ import java.util.*;
 
 public class StudentDetailActivity extends AppCompatActivity implements HistoryAdapter.OnActionCallback {
 
-    private TextView tvName, tvNo, tvClass, tvNeg, tvPos;
+    private TextView tvName, tvNo, tvClass, tvNeg, tvPos, tvBolum;
     private ImageView ivStudentProfile;
     private RecyclerView rvHistory;
     private HistoryAdapter adapter;
@@ -67,6 +67,10 @@ public class StudentDetailActivity extends AppCompatActivity implements HistoryA
         tvNo.setText(studentNoStr);
         tvClass.setText(getIntent().getStringExtra("STUDENT_CLASS"));
 
+        tvBolum = findViewById(R.id.tvDetailBolum);
+        String bolum = getIntent().getStringExtra("STUDENT_BOLUM");
+        tvBolum.setText(bolum != null ? bolum : "");
+
         rvHistory.setLayoutManager(new LinearLayoutManager(this));
         adapter = new HistoryAdapter(historyList, mAuth.getCurrentUser().getEmail(), this);
         rvHistory.setAdapter(adapter);
@@ -93,6 +97,8 @@ public class StudentDetailActivity extends AppCompatActivity implements HistoryA
                 .addSnapshotListener((snapshot, e) -> {
                     if (e != null || snapshot == null || !snapshot.exists()) return;
                     currentPhotoUrl = snapshot.getString("photoUrl");
+                    String bolumDb = snapshot.getString("bolum");
+                    if (bolumDb != null && !bolumDb.isEmpty()) tvBolum.setText(bolumDb);
                     long p = snapshot.getLong("positiveCount") != null ? snapshot.getLong("positiveCount") : 0;
                     long n = snapshot.getLong("negativeCount") != null ? snapshot.getLong("negativeCount") : 0;
                     tvPos.setText("Toplam: " + p);

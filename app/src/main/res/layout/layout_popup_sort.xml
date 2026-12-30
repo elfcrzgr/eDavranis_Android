@@ -15,6 +15,22 @@
         android:orientation="vertical"
         android:paddingVertical="4dp">
 
+
+
+        <TextView
+            android:id="@+id/sortMine"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Benim Kayıtlarım"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:paddingVertical="10dp"
+            android:paddingHorizontal="16dp"
+            android:textColor="#374151"
+            android:background="?attr/selectableItemBackground"/>
+
+        <View android:layout_width="match_parent" android:layout_height="1dp" android:background="#F3F4F6"/>
+
         <TextView
             android:id="@+id/sortName"
             android:layout_width="match_parent"
@@ -28,6 +44,7 @@
             android:background="?attr/selectableItemBackground"/>
 
         <View android:layout_width="match_parent" android:layout_height="1dp" android:background="#F3F4F6"/>
+
 
         <TextView
             android:id="@+id/sortClass"

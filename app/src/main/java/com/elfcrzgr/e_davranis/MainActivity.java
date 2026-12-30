@@ -43,12 +43,17 @@ public class MainActivity extends AppCompatActivity {
     private InterstitialAdManager interstitialAdManager;
     private ListenerRegistration studentListener;
 
+    private boolean onlyMine = false;
+    private Set<String> myStudentNos = new HashSet<>();
+
 
 
     @Override
     protected void onResume() {
         super.onResume();
         guncelleOgretmenAktivite(); // Her öne gelişte çağır
+
+        if (onlyMine) loadMyRecords();
     }
 
     private void guncelleOgretmenAktivite() {
@@ -109,6 +114,7 @@ public class MainActivity extends AppCompatActivity {
             intent.putExtra("STUDENT_NAME", student.getName());
             intent.putExtra("STUDENT_CLASS", student.getStudentClass());
             intent.putExtra("STUDENT_GENDER", student.getGender()); // <-- EKLENDİ
+            intent.putExtra("STUDENT_BOLUM", student.getBolum());   // yeni
             startActivity(intent);
         });
         rvStudents.setAdapter(adapter);
@@ -141,6 +147,32 @@ public class MainActivity extends AppCompatActivity {
             }
         });
     }
+
+
+    private void loadMyRecords() {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user == null || user.getEmail() == null) return;
+
+        String raw = user.getEmail().trim();
+        List<String> emails = new ArrayList<>();
+        emails.add(raw);
+        if (!raw.toLowerCase().equals(raw)) emails.add(raw.toLowerCase());
+
+        db.collection("Schools").document(schoolID).collection("Behaviors")
+                .whereIn("teacherEmail", emails)
+                .get()
+                .addOnSuccessListener(snap -> {
+                    myStudentNos.clear();
+                    for (DocumentSnapshot d : snap.getDocuments()) {
+                        String no = d.getString("studentNo");
+                        if (no != null) myStudentNos.add(no);
+                    }
+                    applySearchAndSort();
+                })
+                .addOnFailureListener(e -> showCustomMessage("Kayıtlar yüklenemedi.", true));
+    }
+
+
 
     private void startListeningStudents() {
         if (studentListener != null) studentListener.remove();
@@ -220,17 +252,38 @@ public class MainActivity extends AppCompatActivity {
         TextView tvSortClass = popupView.findViewById(R.id.sortClass);
         TextView tvSortPos = popupView.findViewById(R.id.sortPos);
         TextView tvSortNeg = popupView.findViewById(R.id.sortNeg);
+        TextView tvSortMine = popupView.findViewById(R.id.sortMine);
 
         int blue = Color.parseColor("#1A73E8");
-        if (currentSortType == 0) tvSortName.setTextColor(blue);
-        else if (currentSortType == 1) tvSortClass.setTextColor(blue);
-        else if (currentSortType == 2) tvSortPos.setTextColor(blue);
-        else if (currentSortType == 3) tvSortNeg.setTextColor(blue);
 
-        tvSortName.setOnClickListener(v -> { currentSortType = 0; applySearchAndSort(); rvStudents.scrollToPosition(0); popupWindow.dismiss(); });
-        tvSortClass.setOnClickListener(v -> { currentSortType = 1; applySearchAndSort(); rvStudents.scrollToPosition(0); popupWindow.dismiss(); });
-        tvSortPos.setOnClickListener(v -> { currentSortType = 2; applySearchAndSort(); rvStudents.scrollToPosition(0); popupWindow.dismiss(); });
-        tvSortNeg.setOnClickListener(v -> { currentSortType = 3; applySearchAndSort(); rvStudents.scrollToPosition(0); popupWindow.dismiss(); });
+        // Sadece biri mavi olur
+        if (onlyMine) {
+            tvSortMine.setTextColor(blue);
+        } else {
+            if (currentSortType == 0) tvSortName.setTextColor(blue);
+            else if (currentSortType == 1) tvSortClass.setTextColor(blue);
+            else if (currentSortType == 2) tvSortPos.setTextColor(blue);
+            else if (currentSortType == 3) tvSortNeg.setTextColor(blue);
+        }
+
+        // Diğer seçenekler "Benim Kayıtlarım"ı kapatır
+        tvSortName.setOnClickListener(v -> { onlyMine = false; currentSortType = 0; applySearchAndSort(); rvStudents.scrollToPosition(0); popupWindow.dismiss(); });
+        tvSortClass.setOnClickListener(v -> { onlyMine = false; currentSortType = 1; applySearchAndSort(); rvStudents.scrollToPosition(0); popupWindow.dismiss(); });
+        tvSortPos.setOnClickListener(v -> { onlyMine = false; currentSortType = 2; applySearchAndSort(); rvStudents.scrollToPosition(0); popupWindow.dismiss(); });
+        tvSortNeg.setOnClickListener(v -> { onlyMine = false; currentSortType = 3; applySearchAndSort(); rvStudents.scrollToPosition(0); popupWindow.dismiss(); });
+
+        // "Benim Kayıtlarım" diğer sıralamaları kapatır
+        tvSortMine.setOnClickListener(v -> {
+            onlyMine = !onlyMine;   // tekrar basınca kapanır
+            if (onlyMine) {
+                currentSortType = 4;   // varsayılan sıralama (en son işlem görenler)
+                loadMyRecords();
+            } else {
+                applySearchAndSort();
+            }
+            rvStudents.scrollToPosition(0);
+            popupWindow.dismiss();
+        });
 
         int xOffset = -exactWidth + btnSortOptions.getWidth();
         popupWindow.showAsDropDown(btnSortOptions, xOffset, 10);
@@ -252,6 +305,8 @@ public class MainActivity extends AppCompatActivity {
             String name = (s.getName() != null) ? s.getName().toLowerCase(tr) : "";
             String no = (s.getStudentNo() != null) ? s.getStudentNo() : "";
             String cls = (s.getStudentClass() != null) ? s.getStudentClass().toLowerCase(tr) : "";
+
+            if (onlyMine && !myStudentNos.contains(no)) continue;
             if ((name.contains(qName) || no.contains(qName)) && cls.contains(qClass)) {
                 filtered.add(s);
             }

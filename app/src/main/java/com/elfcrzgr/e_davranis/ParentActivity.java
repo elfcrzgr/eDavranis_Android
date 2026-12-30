@@ -69,8 +69,10 @@ public class ParentActivity extends AppCompatActivity {
         Toolbar toolbar = findViewById(R.id.toolbarParent);
         setSupportActionBar(toolbar);
         if (getSupportActionBar() != null) {
-            getSupportActionBar().setTitle("Öğrencim");
+            getSupportActionBar().setTitle("");
+            getSupportActionBar().setDisplayShowTitleEnabled(false);
         }
+        ParentPush.start(this);
 
         spStudents = findViewById(R.id.spParentStudents);
         childContent = findViewById(R.id.parentChildContent);

@@ -1,0 +1,13 @@
+Öğretmen yeni davranış kaydı girdiğinde veliye bildirim gitmesi için bu fonksiyonun Firebase'e yüklenmesi gerekir.
+
+1. Firebase Console'da Cloud Messaging açık olsun.
+2. iOS için Apple APNs anahtarı Firebase'e yüklensin.
+3. Bilgisayarda:
+   npm install -g firebase-tools
+   firebase login
+   cd firebase/functions
+   npm install
+   cd ..
+   firebase deploy --only functions
+
+Fonksiyon yüklenmeden telefon token kaydeder ama bildirim gönderilmez.

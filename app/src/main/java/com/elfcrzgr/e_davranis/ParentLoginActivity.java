@@ -54,6 +54,9 @@ public class ParentLoginActivity extends AppCompatActivity {
             etSchoolCode.setText(savedSchool);
         }
 
+        findViewById(R.id.btnAuthBack).setOnClickListener(v -> goBack());
+        AuthBack.install(this, this::goBack);
+
         btnSubmit.setOnClickListener(v -> submit());
         btnToggleMode.setOnClickListener(v -> {
             isNew = !isNew;
@@ -70,6 +73,15 @@ public class ParentLoginActivity extends AppCompatActivity {
         });
 
         updateModeUi();
+    }
+
+    private void goBack() {
+        if (isNew) {
+            isNew = false;
+            updateModeUi();
+            return;
+        }
+        AuthBack.returnToRoot(this);
     }
 
     private void updateModeUi() {

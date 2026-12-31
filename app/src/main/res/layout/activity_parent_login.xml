@@ -6,6 +6,16 @@
 
     <include layout="@layout/include_auth_backdrop" />
 
+    <ImageButton
+        android:id="@+id/btnAuthBack"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginStart="4dp"
+        android:layout_marginTop="4dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="Geri"
+        android:src="@drawable/ic_back_auth" />
+
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="match_parent"

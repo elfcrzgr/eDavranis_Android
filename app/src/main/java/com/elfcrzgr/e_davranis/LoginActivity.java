@@ -65,6 +65,9 @@ public class LoginActivity extends AppCompatActivity {
             }
         });
 
+        findViewById(R.id.btnAuthBack).setOnClickListener(v -> AuthBack.returnToRoot(this));
+        AuthBack.install(this, () -> AuthBack.returnToRoot(this));
+
         btnLogin.setOnClickListener(v -> performLogin());
         btnDemoLogin.setOnClickListener(v -> {
             etSchoolCode.setText("demo-okul");

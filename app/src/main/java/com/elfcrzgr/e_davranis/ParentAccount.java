@@ -57,6 +57,42 @@ public final class ParentAccount {
         });
     }
 
+    public static void removeStudent(String schoolId, String studentNo, Callback done) {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (schoolId == null || schoolId.isEmpty() || studentNo == null || studentNo.isEmpty() || user == null) {
+            done.onDone("Öğrenci kaldırılamadı.");
+            return;
+        }
+
+        java.util.List<Object> values = new java.util.ArrayList<>();
+        values.add(studentNo);
+        if (studentNo.matches("\\d+")) {
+            try {
+                long number = Long.parseLong(studentNo);
+                values.add(number);
+                if (number >= Integer.MIN_VALUE && number <= Integer.MAX_VALUE) {
+                    values.add((int) number);
+                }
+            } catch (NumberFormatException ignored) {
+            }
+        }
+
+        FirebaseFirestore.getInstance()
+                .collection("Schools").document(schoolId)
+                .collection("Parents").document(user.getUid())
+                .update("studentNos", FieldValue.arrayRemove(values.toArray()))
+                .addOnCompleteListener(task -> {
+                    if (task.isSuccessful()) {
+                        done.onDone(null);
+                    } else {
+                        Exception error = task.getException();
+                        done.onDone(error != null && error.getMessage() != null
+                                ? error.getMessage()
+                                : "Öğrenci kaldırılamadı.");
+                    }
+                });
+    }
+
     public static void deleteParent(String schoolId, Callback done) {
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
         if (schoolId == null || schoolId.isEmpty() || user == null || user.getEmail() == null) {

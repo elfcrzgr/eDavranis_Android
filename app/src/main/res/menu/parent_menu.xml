@@ -6,6 +6,10 @@
         android:title="Çocuk ekle"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_remove_student"
+        android:title="Öğrenciyi kaldır"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_delete_account"
         android:title="Hesabımı sil"
         app:showAsAction="never" />

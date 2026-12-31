@@ -114,6 +114,7 @@ public class ParentActivity extends AppCompatActivity {
         getMenuInflater().inflate(R.menu.parent_menu, menu);
         boolean demo = SessionHelper.isDemoParent();
         menu.findItem(R.id.action_add_child).setVisible(!demo);
+        menu.findItem(R.id.action_remove_student).setVisible(!demo && studentNos.size() > 1);
         MenuItem deleteItem = menu.findItem(R.id.action_delete_account);
         deleteItem.setVisible(!demo);
         android.text.SpannableString deleteTitle = new android.text.SpannableString("Hesabımı sil");
@@ -128,6 +129,10 @@ public class ParentActivity extends AppCompatActivity {
         int id = item.getItemId();
         if (id == R.id.action_add_child) {
             askInviteCode();
+            return true;
+        }
+        if (id == R.id.action_remove_student) {
+            confirmRemoveStudent();
             return true;
         }
         if (id == R.id.action_delete_account) {
@@ -170,6 +175,7 @@ public class ParentActivity extends AppCompatActivity {
             tvEmptyStudents.setVisibility(View.VISIBLE);
             stopChildListeners();
             stopNameListeners();
+            invalidateOptionsMenu();
             return;
         }
 
@@ -183,6 +189,7 @@ public class ParentActivity extends AppCompatActivity {
         listenForNames();
         renderChips();
         bindStudent(selectedStudentNo);
+        invalidateOptionsMenu();
     }
 
     private void listenForNames() {
@@ -337,6 +344,28 @@ public class ParentActivity extends AppCompatActivity {
                     });
                 })
                 .setNegativeButton("İptal", null)
+                .show();
+    }
+
+    private void confirmRemoveStudent() {
+        if (studentNos.size() < 2 || selectedStudentNo.isEmpty()) return;
+        String name = studentNames.get(selectedStudentNo);
+        if (name == null || name.trim().isEmpty()) name = tvName.getText() == null ? "" : tvName.getText().toString();
+        if (name == null || name.trim().isEmpty() || "İsimsiz".equals(name)) name = "Öğrenci";
+        String studentNo = selectedStudentNo;
+        new AlertDialog.Builder(this)
+                .setTitle(name + " hesabınızdan kaldırılsın mı?")
+                .setMessage("Öğrencinin bilgileri ve bildirimleri bu hesapta artık görünmeyecek. Tekrar eklemek için yeni bir davet kodu gerekir.")
+                .setPositiveButton("Kaldır", (d, w) -> ParentAccount.removeStudent(schoolID, studentNo, error -> {
+                    if (error != null) {
+                        showMessage(error);
+                        return;
+                    }
+                    studentNos.remove(studentNo);
+                    if (!studentNos.isEmpty()) selectedStudentNo = studentNos.get(0);
+                    renderStudents();
+                }))
+                .setNegativeButton("Vazgeç", null)
                 .show();
     }
 

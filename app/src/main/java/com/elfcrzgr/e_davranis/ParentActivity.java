@@ -73,6 +73,7 @@ public class ParentActivity extends AppCompatActivity {
             getSupportActionBar().setDisplayShowTitleEnabled(false);
         }
         ParentPush.start(this);
+        BannerAdHelper.attach(findViewById(R.id.adContainerParent));
 
         spStudents = findViewById(R.id.spParentStudents);
         childContent = findViewById(R.id.parentChildContent);

@@ -64,7 +64,12 @@ public final class ParentPush {
                 .set(data, SetOptions.merge())
                 .addOnSuccessListener(unused -> {
                     android.util.Log.d("ParentPush", "Bildirim adresi kaydedildi");
-                    toast(context, "Bildirim adresi kaydedildi.");
+                    String announcedKey = "parentPushAnnouncedToken_" + user.getUid();
+                    String lastAnnounced = SessionHelper.prefs(context).getString(announcedKey, "");
+                    if (!token.equals(lastAnnounced)) {
+                        SessionHelper.prefs(context).edit().putString(announcedKey, token).apply();
+                        toast(context, "Bildirim adresi kaydedildi.");
+                    }
                 })
                 .addOnFailureListener(error -> {
                     android.util.Log.e("ParentPush", "Bildirim adresi kaydedilemedi", error);

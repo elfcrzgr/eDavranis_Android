@@ -20,6 +20,7 @@ import com.google.firebase.messaging.FirebaseMessaging;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class ParentPush {
 
@@ -76,6 +77,59 @@ public final class ParentPush {
                     String detail = error.getMessage() != null ? error.getMessage() : "bilinmeyen hata";
                     toast(context, "Bildirim adresi kaydedilemedi: " + detail);
                 });
+    }
+
+    public static void removeCurrentDeviceToken(Context context, Runnable done) {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        removeDeviceToken(context, SessionHelper.schoolId(context),
+                user != null ? user.getUid() : null, done);
+    }
+
+    public static void removeDeviceToken(Context context, String schoolID, String uid, Runnable done) {
+        Context app = context.getApplicationContext();
+        AtomicBoolean finished = new AtomicBoolean(false);
+        android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+        Runnable finish = () -> {
+            if (!finished.compareAndSet(false, true)) return;
+            clearAnnouncedToken(app, uid);
+            if (done != null) done.run();
+        };
+        handler.postDelayed(finish, 4000);
+
+        if (uid == null || uid.isEmpty() || schoolID == null || schoolID.isEmpty()) {
+            finish.run();
+            return;
+        }
+
+        FirebaseMessaging.getInstance().getToken()
+                .addOnSuccessListener(token -> {
+                    if (token == null || token.isEmpty()) {
+                        finish.run();
+                        return;
+                    }
+                    com.google.firebase.firestore.DocumentReference parent =
+                            FirebaseFirestore.getInstance()
+                                    .collection("Schools").document(schoolID)
+                                    .collection("Parents").document(uid);
+                    parent.get().addOnSuccessListener(doc -> {
+                        Map<String, Object> update = new HashMap<>();
+                        update.put("fcmTokens", FieldValue.arrayRemove(token));
+                        if (doc != null && token.equals(doc.getString("fcmToken"))) {
+                            update.put("fcmToken", FieldValue.delete());
+                        }
+                        parent.update(update).addOnCompleteListener(task -> finish.run());
+                    }).addOnFailureListener(error ->
+                            parent.update("fcmTokens", FieldValue.arrayRemove(token))
+                                    .addOnCompleteListener(task -> finish.run()));
+                })
+                .addOnFailureListener(error -> finish.run());
+    }
+
+    private static void clearAnnouncedToken(Context context, String uid) {
+        if (uid == null || uid.isEmpty()) return;
+        SessionHelper.prefs(context).edit()
+                .remove("parentPushAnnouncedToken_" + uid)
+                .apply();
     }
 
     private static void toast(Context context, String text) {

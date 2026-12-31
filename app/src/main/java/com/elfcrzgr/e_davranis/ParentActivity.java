@@ -293,11 +293,13 @@ public class ParentActivity extends AppCompatActivity {
     }
 
     private void logout() {
-        SessionHelper.logout(this);
-        Intent intent = SessionHelper.loginIntent(this);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        startActivity(intent);
-        finish();
+        SessionHelper.logout(this, () -> {
+            if (isFinishing() || isDestroyed()) return;
+            Intent intent = SessionHelper.loginIntent(this);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            startActivity(intent);
+            finish();
+        });
     }
 
     private void stopChildListeners() {

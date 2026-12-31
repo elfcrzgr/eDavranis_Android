@@ -132,8 +132,13 @@ public class ParentLoginActivity extends AppCompatActivity {
                 if (newUser != null) {
                     newUser.delete().addOnCompleteListener(ignored -> show(error));
                 } else {
-                    mAuth.signOut();
-                    show(error);
+                    FirebaseUser signedIn = mAuth.getCurrentUser();
+                    ParentPush.removeDeviceToken(this, school,
+                            signedIn != null ? signedIn.getUid() : null,
+                            () -> {
+                                mAuth.signOut();
+                                show(error);
+                            });
                 }
                 return;
             }
@@ -157,8 +162,10 @@ public class ParentLoginActivity extends AppCompatActivity {
                         if (!docTask.isSuccessful()
                                 || docTask.getResult() == null
                                 || !docTask.getResult().exists()) {
-                            mAuth.signOut();
-                            show(failText);
+                            ParentPush.removeDeviceToken(this, school, uid, () -> {
+                                mAuth.signOut();
+                                show(failText);
+                            });
                             return;
                         }
                         finishLogin(school, email);

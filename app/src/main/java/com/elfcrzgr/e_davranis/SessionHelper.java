@@ -69,8 +69,20 @@ public final class SessionHelper {
     }
 
     public static void logout(Context context) {
-        FirebaseAuth.getInstance().signOut();
-        clearSession(context);
+        logout(context, null);
+    }
+
+    public static void logout(Context context, Runnable after) {
+        Runnable finish = () -> {
+            FirebaseAuth.getInstance().signOut();
+            clearSession(context);
+            if (after != null) after.run();
+        };
+        if (isParent(context)) {
+            ParentPush.removeCurrentDeviceToken(context, finish);
+        } else {
+            finish.run();
+        }
     }
 
     public static Intent homeIntent(Context context) {

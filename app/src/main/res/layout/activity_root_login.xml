@@ -12,11 +12,11 @@
         android:layout_height="match_parent"
         android:paddingHorizontal="32dp">
 
-        <com.google.android.material.imageview.ShapeableImageView
+        <ImageView
             android:id="@+id/ivRootLogo"
             android:layout_width="140dp"
             android:layout_height="140dp"
-            android:background="#FFFFFF"
+            android:background="@android:color/transparent"
             android:contentDescription="@string/app_name"
             android:scaleType="fitCenter"
             android:src="@drawable/edavranis_logo"
@@ -24,8 +24,7 @@
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintVertical_bias="0.46"
-            app:shapeAppearanceOverlay="@style/LogoRounded" />
+            app:layout_constraintVertical_bias="0.46" />
 
         <LinearLayout
             android:id="@+id/buttonGroup"

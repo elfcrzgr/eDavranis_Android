@@ -20,6 +20,7 @@ public class RootLoginActivity extends AppCompatActivity {
         }
 
         setContentView(R.layout.activity_root_login);
+        AuthBackdrop.prepare(this, 0.055f);
 
         Button btnTeacher = findViewById(R.id.btnTeacherLogin);
         Button btnParent = findViewById(R.id.btnParentLogin);

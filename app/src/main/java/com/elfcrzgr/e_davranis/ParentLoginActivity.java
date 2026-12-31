@@ -54,7 +54,6 @@ public class ParentLoginActivity extends AppCompatActivity {
             etSchoolCode.setText(savedSchool);
         }
 
-        findViewById(R.id.btnAuthBack).setOnClickListener(v -> goBack());
         AuthBack.install(this, this::goBack);
 
         btnSubmit.setOnClickListener(v -> submit());

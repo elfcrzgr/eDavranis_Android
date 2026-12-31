@@ -21,13 +21,24 @@
         app:titleTextColor="#202124"
         app:popupTheme="@style/Theme.EDavranis.Light" />
 
-    <Spinner
-        android:id="@+id/spParentStudents"
+    <HorizontalScrollView
+        android:id="@+id/hsvParentStudents"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginHorizontal="16dp"
-        android:layout_marginTop="8dp"
-        android:visibility="gone" />
+        android:clipToPadding="false"
+        android:paddingTop="8dp"
+        android:paddingBottom="4dp"
+        android:scrollbars="none"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/llParentStudentChips"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingStart="18dp"
+            android:paddingEnd="10dp" />
+    </HorizontalScrollView>
 
     <TextView
         android:id="@+id/tvEmptyStudents"

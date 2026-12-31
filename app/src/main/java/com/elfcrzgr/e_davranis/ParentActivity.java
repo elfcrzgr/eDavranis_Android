@@ -5,11 +5,10 @@ import android.os.Bundle;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
-import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
 import android.widget.EditText;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
-import android.widget.Spinner;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
@@ -28,7 +27,10 @@ import com.google.firebase.firestore.ListenerRegistration;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 public class ParentActivity extends AppCompatActivity {
 
@@ -39,18 +41,19 @@ public class ParentActivity extends AppCompatActivity {
     private final List<String> studentNos = new ArrayList<>();
     private final List<BehaviorRecord> historyList = new ArrayList<>();
 
-    private Spinner spStudents;
+    private HorizontalScrollView hsvStudents;
+    private LinearLayout chipRow;
     private View childContent;
     private TextView tvEmptyStudents, tvEmptyHistory;
     private TextView tvName, tvNo, tvClass, tvBolum, tvPos, tvNeg;
     private ImageView ivStudentProfile;
     private HistoryAdapter adapter;
-    private ArrayAdapter<String> studentAdapter;
+    private final Map<String, String> studentNames = new HashMap<>();
+    private final List<ListenerRegistration> nameListeners = new ArrayList<>();
 
     private ListenerRegistration parentListener;
     private ListenerRegistration statsListener;
     private ListenerRegistration historyListener;
-    private boolean spinnerReady = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -75,7 +78,8 @@ public class ParentActivity extends AppCompatActivity {
         ParentPush.start(this);
         BannerAdHelper.attach(findViewById(R.id.adContainerParent));
 
-        spStudents = findViewById(R.id.spParentStudents);
+        hsvStudents = findViewById(R.id.hsvParentStudents);
+        chipRow = findViewById(R.id.llParentStudentChips);
         childContent = findViewById(R.id.parentChildContent);
         tvEmptyStudents = findViewById(R.id.tvEmptyStudents);
         tvEmptyHistory = findViewById(R.id.tvEmptyHistory);
@@ -91,23 +95,6 @@ public class ParentActivity extends AppCompatActivity {
         rvHistory.setLayoutManager(new LinearLayoutManager(this));
         adapter = new HistoryAdapter(historyList, "", null, true);
         rvHistory.setAdapter(adapter);
-
-        studentAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, new ArrayList<>());
-        spStudents.setAdapter(studentAdapter);
-        spStudents.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                if (!spinnerReady || position < 0 || position >= studentNos.size()) return;
-                String chosen = studentNos.get(position);
-                if (!chosen.equals(selectedStudentNo)) {
-                    selectedStudentNo = chosen;
-                    bindStudent(chosen);
-                }
-            }
-
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {}
-        });
 
         ivStudentProfile.setOnClickListener(v -> {
             if (currentPhotoUrl != null && !currentPhotoUrl.isEmpty()) {
@@ -175,34 +162,114 @@ public class ParentActivity extends AppCompatActivity {
     }
 
     private void renderStudents() {
-        spinnerReady = false;
-        List<String> labels = new ArrayList<>();
-        for (String no : studentNos) labels.add("No: " + no);
-        studentAdapter.clear();
-        studentAdapter.addAll(labels);
-        studentAdapter.notifyDataSetChanged();
-
         if (studentNos.isEmpty()) {
             selectedStudentNo = "";
-            spStudents.setVisibility(View.GONE);
+            hsvStudents.setVisibility(View.GONE);
+            chipRow.removeAllViews();
             childContent.setVisibility(View.GONE);
             tvEmptyStudents.setVisibility(View.VISIBLE);
             stopChildListeners();
-            spinnerReady = true;
+            stopNameListeners();
             return;
         }
 
         tvEmptyStudents.setVisibility(View.GONE);
         childContent.setVisibility(View.VISIBLE);
-        spStudents.setVisibility(studentNos.size() > 1 ? View.VISIBLE : View.GONE);
+        hsvStudents.setVisibility(studentNos.size() > 1 ? View.VISIBLE : View.GONE);
 
         if (!studentNos.contains(selectedStudentNo)) {
             selectedStudentNo = studentNos.get(0);
         }
-        int index = studentNos.indexOf(selectedStudentNo);
-        spStudents.setSelection(Math.max(index, 0));
-        spinnerReady = true;
+        listenForNames();
+        renderChips();
         bindStudent(selectedStudentNo);
+    }
+
+    private void listenForNames() {
+        stopNameListeners();
+        for (String studentNo : studentNos) {
+            ListenerRegistration listener = db.collection("Schools").document(schoolID)
+                    .collection("Students").document(studentNo)
+                    .addSnapshotListener((snapshot, error) -> {
+                        if (snapshot == null || !snapshot.exists()) return;
+                        String name = snapshot.getString("name");
+                        studentNames.put(studentNo, name != null ? name : "");
+                        renderChips();
+                    });
+            nameListeners.add(listener);
+        }
+    }
+
+    private void renderChips() {
+        if (chipRow == null) return;
+        chipRow.removeAllViews();
+        if (studentNos.size() < 2) return;
+
+        View selectedChip = null;
+        for (String studentNo : studentNos) {
+            View chip = getLayoutInflater().inflate(R.layout.item_parent_student_chip, chipRow, false);
+            boolean selected = studentNo.equals(selectedStudentNo);
+            String first = firstName(studentNames.get(studentNo));
+            TextView initial = chip.findViewById(R.id.tvChipInitial);
+            TextView name = chip.findViewById(R.id.tvChipName);
+            TextView number = chip.findViewById(R.id.tvChipNo);
+            initial.setText(first.substring(0, 1));
+            name.setText(first);
+            number.setText("No: " + studentNo);
+            chip.setTag(studentNo);
+            chip.setBackgroundResource(selected
+                    ? R.drawable.bg_student_chip_selected
+                    : R.drawable.bg_student_chip_unselected);
+            chip.setElevation(selected ? 6f : 0f);
+            initial.setBackgroundResource(selected
+                    ? R.drawable.bg_student_chip_initial_selected
+                    : R.drawable.bg_student_chip_initial);
+            initial.setTextColor(selected ? 0xFFFFFFFF : 0xFF2E7D32);
+            name.setTextColor(selected ? 0xFFFFFFFF : 0xFF202124);
+            number.setTextColor(selected ? 0xEBFFFFFF : 0xFF5F6368);
+            chip.setOnClickListener(v -> {
+                if (studentNo.equals(selectedStudentNo)) return;
+                selectedStudentNo = studentNo;
+                renderChips();
+                chipRow.post(() -> {
+                    View chosen = null;
+                    for (int i = 0; i < chipRow.getChildCount(); i++) {
+                        View child = chipRow.getChildAt(i);
+                        if (studentNo.equals(child.getTag())) chosen = child;
+                    }
+                    if (chosen == null) return;
+                    final View chosenChip = chosen;
+                    chosenChip.animate().scaleX(1.03f).scaleY(1.03f).setDuration(120)
+                            .withEndAction(() -> chosenChip.animate().scaleX(1f).scaleY(1f).setDuration(120).start())
+                            .start();
+                });
+                bindStudent(studentNo);
+            });
+            chipRow.addView(chip);
+            if (selected) selectedChip = chip;
+        }
+
+        View chipToShow = selectedChip;
+        if (chipToShow != null) {
+            hsvStudents.post(() -> {
+                int target = Math.max(0, chipToShow.getLeft() - hsvStudents.getWidth() / 2 + chipToShow.getWidth() / 2);
+                hsvStudents.smoothScrollTo(target, 0);
+            });
+        }
+    }
+
+    private static String firstName(String name) {
+        if (name == null) return "Öğrenci";
+        String clean = name.trim();
+        if (clean.isEmpty()) return "Öğrenci";
+        String first = clean.split("\\s+")[0];
+        Locale turkish = new Locale("tr", "TR");
+        return first.substring(0, 1).toUpperCase(turkish) + first.substring(1).toLowerCase(turkish);
+    }
+
+    private void stopNameListeners() {
+        for (ListenerRegistration listener : nameListeners) listener.remove();
+        nameListeners.clear();
     }
 
     private void bindStudent(String studentNo) {
@@ -318,5 +385,6 @@ public class ParentActivity extends AppCompatActivity {
         super.onDestroy();
         if (parentListener != null) parentListener.remove();
         stopChildListeners();
+        stopNameListeners();
     }
 }

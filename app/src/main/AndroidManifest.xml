@@ -22,7 +22,7 @@
         <activity
             android:name=".RootLoginActivity"
             android:exported="true"
-            android:theme="@style/Theme.EDavranis.Root">
+            android:theme="@style/Theme.EDavranis.Light">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

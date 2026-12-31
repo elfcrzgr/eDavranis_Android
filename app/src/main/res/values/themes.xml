@@ -9,6 +9,17 @@
         <item name="colorSurface">#FFFFFF</item>
         <item name="android:textColorPrimary">@color/text_primary_dark</item>
         <item name="android:textColorSecondary">@color/text_secondary_dark</item>
+        <item name="android:statusBarColor">#F8F9FA</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">#F8F9FA</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+
+    <style name="LoginOutlinedBox" parent="Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+        <item name="boxBackgroundColor">@android:color/white</item>
+        <item name="boxStrokeColor">#DADCE0</item>
+        <item name="hintTextColor">@color/text_secondary_dark</item>
+        <item name="android:textColorHint">@color/text_secondary_dark</item>
     </style>
 
     <style name="Theme.EDavranis.Root" parent="Theme.Material3.Dark.NoActionBar">

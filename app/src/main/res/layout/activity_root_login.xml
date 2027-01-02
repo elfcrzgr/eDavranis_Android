@@ -14,8 +14,8 @@
 
         <ImageView
             android:id="@+id/ivRootLogo"
-            android:layout_width="140dp"
-            android:layout_height="140dp"
+            android:layout_width="182dp"
+            android:layout_height="182dp"
             android:background="@android:color/transparent"
             android:contentDescription="@string/app_name"
             android:scaleType="fitCenter"

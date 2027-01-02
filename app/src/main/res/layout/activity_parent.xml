@@ -45,6 +45,8 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
+        android:background="#F5F7FA"
+        android:fillViewport="true"
         android:visibility="gone">
 
         <LinearLayout
@@ -53,49 +55,104 @@
             android:orientation="vertical"
             android:padding="20dp">
 
-            <TextView
-                android:id="@+id/tvPendingTitle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Bağlı öğrenciniz yok"
-                android:textColor="#202124"
-                android:textSize="20sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tvPendingSubtitle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:text="Yeni bir öğrenci için başvuru gönderebilirsiniz."
-                android:textColor="#5F6368"
-                android:textSize="14sp" />
-
             <LinearLayout
-                android:id="@+id/llPendingRequests"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:orientation="vertical" />
+                android:background="@drawable/bg_parent_status_card"
+                android:elevation="2dp"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:padding="22dp">
 
-            <Button
-                android:id="@+id/btnRefreshRequests"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="Yenile" />
+                <FrameLayout
+                    android:id="@+id/pendingIconBadge"
+                    android:layout_width="56dp"
+                    android:layout_height="56dp"
+                    android:background="@drawable/bg_status_circle_empty">
 
-            <Button
-                android:id="@+id/btnAnotherRequest"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Başka öğrenci başvurusu" />
+                    <ImageView
+                        android:id="@+id/ivPendingIcon"
+                        android:layout_width="28dp"
+                        android:layout_height="28dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_status_person" />
+                </FrameLayout>
 
-            <Button
-                android:id="@+id/btnPendingLogout"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Çıkış yap" />
+                <TextView
+                    android:id="@+id/tvPendingTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:gravity="center"
+                    android:text="Bağlı öğrenciniz yok"
+                    android:textColor="#202124"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvPendingSubtitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center"
+                    android:text="Yeni bir öğrenci için başvuru gönderebilirsiniz."
+                    android:textColor="#5F6368"
+                    android:textSize="14sp" />
+
+                <LinearLayout
+                    android:id="@+id/llPendingRequests"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:orientation="vertical" />
+
+                <TextView
+                    android:id="@+id/btnAnotherRequest"
+                    android:layout_width="match_parent"
+                    android:layout_height="50dp"
+                    android:layout_marginTop="16dp"
+                    android:background="@drawable/bg_parent_btn_primary"
+                    android:clickable="true"
+                    android:drawableStart="@drawable/ic_add_student"
+                    android:drawablePadding="8dp"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:text="Öğrenci Başvurusu Yap"
+                    android:textColor="#FFFFFF"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btnRefreshRequests"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_parent_btn_secondary"
+                    android:clickable="true"
+                    android:drawableStart="@drawable/ic_refresh_status"
+                    android:drawablePadding="8dp"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:text="Durumu Yenile"
+                    android:textColor="#334155"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btnPendingLogout"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_parent_btn_logout"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:text="Çıkış Yap"
+                    android:textColor="#DC2626"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
         </LinearLayout>
     </ScrollView>
 

@@ -46,8 +46,9 @@ public class ParentActivity extends AppCompatActivity {
     private View childContent;
     private View pendingPanel;
     private LinearLayout pendingList;
-    private TextView tvPendingTitle, tvPendingSubtitle;
-    private Button btnAnotherRequest;
+    private TextView tvPendingTitle, tvPendingSubtitle, btnAnotherRequest;
+    private View pendingIconBadge;
+    private ImageView ivPendingIcon;
     private TextView tvEmptyStudents, tvEmptyHistory;
     private TextView tvName, tvNo, tvClass, tvBolum, tvPos, tvNeg;
     private ImageView ivStudentProfile;
@@ -90,6 +91,8 @@ public class ParentActivity extends AppCompatActivity {
         tvPendingTitle = findViewById(R.id.tvPendingTitle);
         tvPendingSubtitle = findViewById(R.id.tvPendingSubtitle);
         btnAnotherRequest = findViewById(R.id.btnAnotherRequest);
+        pendingIconBadge = findViewById(R.id.pendingIconBadge);
+        ivPendingIcon = findViewById(R.id.ivPendingIcon);
         tvEmptyStudents = findViewById(R.id.tvEmptyStudents);
         findViewById(R.id.btnRefreshRequests).setOnClickListener(v -> loadPendingRequests());
         btnAnotherRequest.setOnClickListener(v -> openAddStudent());
@@ -378,19 +381,8 @@ public class ParentActivity extends AppCompatActivity {
                 if ("rejected".equals(status)) hasRejected = true;
             }
             updatePendingCopy(hasPending, hasRejected);
-            if (visible.isEmpty()) {
-                pendingList.addView(pendingLine("Gösterilecek başvuru yok."));
-                return;
-            }
             for (com.google.firebase.firestore.DocumentSnapshot doc : visible) {
-                String status = ParentRequests.statusLabel(doc.getString("status"));
-                String reason = doc.getString("rejectReason");
-                String text = value(doc, "studentName") + " · " + value(doc, "studentClass")
-                        + " · No: " + value(doc, "studentNo") + "\n" + status;
-                if ("rejected".equals(doc.getString("status")) && reason != null && !reason.isEmpty()) {
-                    text += "\n" + reason;
-                }
-                pendingList.addView(pendingLine(text));
+                pendingList.addView(pendingRequestCard(doc));
             }
         });
     }
@@ -409,16 +401,73 @@ public class ParentActivity extends AppCompatActivity {
         if (hasPending) {
             tvPendingTitle.setText("Başvurunuz onay bekliyor");
             tvPendingSubtitle.setText("Okul yönetimi onaylayana kadar öğrenci bilgileri gösterilmez.");
-            if (btnAnotherRequest != null) btnAnotherRequest.setText("Başka öğrenci başvurusu");
+            if (btnAnotherRequest != null) btnAnotherRequest.setText("Başka Öğrenci Başvurusu");
+            setPendingIcon(R.drawable.bg_status_circle_pending, R.drawable.ic_status_clock);
         } else if (hasRejected) {
             tvPendingTitle.setText("Başvurunuz onaylanmadı");
             tvPendingSubtitle.setText("Bilgilerinizi kontrol edip yeni başvuru gönderebilirsiniz.");
-            if (btnAnotherRequest != null) btnAnotherRequest.setText("Öğrenci başvurusu yap");
+            if (btnAnotherRequest != null) btnAnotherRequest.setText("Öğrenci Başvurusu Yap");
+            setPendingIcon(R.drawable.bg_status_circle_rejected, R.drawable.ic_status_alert);
         } else {
             tvPendingTitle.setText("Bağlı öğrenciniz yok");
             tvPendingSubtitle.setText("Yeni bir öğrenci için başvuru gönderebilirsiniz.");
-            if (btnAnotherRequest != null) btnAnotherRequest.setText("Öğrenci başvurusu yap");
+            if (btnAnotherRequest != null) btnAnotherRequest.setText("Öğrenci Başvurusu Yap");
+            setPendingIcon(R.drawable.bg_status_circle_empty, R.drawable.ic_status_person);
         }
+    }
+
+    private void setPendingIcon(int circle, int icon) {
+        if (pendingIconBadge != null) pendingIconBadge.setBackgroundResource(circle);
+        if (ivPendingIcon != null) ivPendingIcon.setImageResource(icon);
+    }
+
+    private View pendingRequestCard(com.google.firebase.firestore.DocumentSnapshot doc) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        int pad = Math.round(12 * getResources().getDisplayMetrics().density);
+        card.setPadding(pad, pad, pad, pad);
+        card.setBackgroundResource(R.drawable.bg_parent_request_row);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.bottomMargin = Math.round(8 * getResources().getDisplayMetrics().density);
+        card.setLayoutParams(params);
+
+        TextView name = new TextView(this);
+        name.setText(value(doc, "studentName"));
+        name.setTextColor(0xFF202124);
+        name.setTextSize(15);
+        name.setTypeface(name.getTypeface(), android.graphics.Typeface.BOLD);
+        card.addView(name);
+
+        TextView meta = new TextView(this);
+        meta.setText(value(doc, "studentClass") + "  ·  No: " + value(doc, "studentNo"));
+        meta.setTextColor(0xFF5F6368);
+        meta.setTextSize(13);
+        meta.setPadding(0, 4, 0, 8);
+        card.addView(meta);
+
+        boolean rejected = "rejected".equals(doc.getString("status"));
+        TextView pill = new TextView(this);
+        pill.setText(rejected ? "Reddedildi" : "Onay bekleniyor");
+        pill.setTextColor(rejected ? 0xFFDC2626 : 0xFFD97706);
+        pill.setTextSize(12);
+        pill.setTypeface(pill.getTypeface(), android.graphics.Typeface.BOLD);
+        pill.setBackgroundResource(rejected ? R.drawable.bg_status_pill_rejected : R.drawable.bg_status_pill_pending);
+        int pillPadH = Math.round(8 * getResources().getDisplayMetrics().density);
+        int pillPadV = Math.round(3 * getResources().getDisplayMetrics().density);
+        pill.setPadding(pillPadH, pillPadV, pillPadH, pillPadV);
+        card.addView(pill);
+
+        String reason = doc.getString("rejectReason");
+        if (rejected && reason != null && !reason.isEmpty()) {
+            TextView reasonView = new TextView(this);
+            reasonView.setText(reason);
+            reasonView.setTextColor(0xFFDC2626);
+            reasonView.setTextSize(13);
+            reasonView.setPadding(0, 8, 0, 0);
+            card.addView(reasonView);
+        }
+        return card;
     }
 
     private TextView pendingLine(String text) {

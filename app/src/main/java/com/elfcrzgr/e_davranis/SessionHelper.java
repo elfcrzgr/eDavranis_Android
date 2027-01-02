@@ -76,6 +76,7 @@ public final class SessionHelper {
         Runnable finish = () -> {
             FirebaseAuth.getInstance().signOut();
             clearSession(context);
+            ParentPush.endAccountDeletion();
             if (after != null) after.run();
         };
         if (isParent(context)) {

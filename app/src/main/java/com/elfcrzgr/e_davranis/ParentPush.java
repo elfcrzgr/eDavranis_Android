@@ -25,8 +25,17 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class ParentPush {
 
     public static final String CHANNEL_ID = "parent_behavior";
+    private static final AtomicBoolean deletingAccount = new AtomicBoolean(false);
 
     private ParentPush() {}
+
+    public static void beginAccountDeletion() {
+        deletingAccount.set(true);
+    }
+
+    public static void endAccountDeletion() {
+        deletingAccount.set(false);
+    }
 
     public static void start(Activity activity) {
         ensureChannel(activity);
@@ -50,6 +59,7 @@ public final class ParentPush {
     }
 
     public static void saveToken(Context context, String token) {
+        if (deletingAccount.get()) return;
         if (token == null || token.isEmpty() || !SessionHelper.isParent(context)) return;
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
         String schoolID = SessionHelper.schoolId(context);
@@ -96,7 +106,7 @@ public final class ParentPush {
         };
         handler.postDelayed(finish, 4000);
 
-        if (uid == null || uid.isEmpty() || schoolID == null || schoolID.isEmpty()) {
+        if (deletingAccount.get() || uid == null || uid.isEmpty() || schoolID == null || schoolID.isEmpty()) {
             finish.run();
             return;
         }

@@ -103,38 +103,104 @@ public final class ParentAccount {
             return;
         }
 
+        long lastSignIn = user.getMetadata() != null ? user.getMetadata().getLastSignInTimestamp() : 0L;
+        if (lastSignIn <= 0L || System.currentTimeMillis() - lastSignIn > 240_000L) {
+            done.onDone(REQUIRES_RECENT_LOGIN);
+            return;
+        }
+
         String email = user.getEmail();
         String uid = user.getUid();
+        ParentPush.beginAccountDeletion();
         FirebaseFirestore db = FirebaseFirestore.getInstance();
-        db.collection("Schools").document(schoolId)
-                .collection("Parents").document(uid)
-                .delete()
-                .addOnCompleteListener(deleteTask -> deleteOwnRequests(schoolId, uid, () ->
-                        db.collection("Schools").document(schoolId)
-                                .collection("Teachers").document(email)
-                                .get(Source.SERVER)
-                                .addOnCompleteListener(teacherTask -> {
-                                    if (teacherTask.isSuccessful()
-                                            && teacherTask.getResult() != null
-                                            && teacherTask.getResult().exists()) {
+        com.google.firebase.firestore.DocumentReference parentRef = db.collection("Schools").document(schoolId)
+                .collection("Parents").document(uid);
+        parentRef.get(Source.SERVER).addOnCompleteListener(readTask -> {
+            if (!readTask.isSuccessful() || readTask.getResult() == null) {
+                ParentPush.endAccountDeletion();
+                Exception error = readTask.getException();
+                done.onDone(error != null && error.getMessage() != null ? error.getMessage() : "Hesap silinemedi.");
+                return;
+            }
+            com.google.firebase.firestore.DocumentSnapshot parentDoc = readTask.getResult();
+            java.util.List<String> studentNos = normalizedStudentNos(parentDoc.get("studentNos"));
+            boolean alreadyDeleted = Boolean.TRUE.equals(parentDoc.getBoolean("deletedByParent"));
+            Runnable afterParentWrite = () -> deleteOwnRequests(schoolId, uid, () ->
+                    db.collection("Schools").document(schoolId)
+                            .collection("Teachers").document(email)
+                            .get(Source.SERVER)
+                            .addOnCompleteListener(teacherTask -> {
+                                if (teacherTask.isSuccessful()
+                                        && teacherTask.getResult() != null
+                                        && teacherTask.getResult().exists()) {
+                                    done.onDone(null);
+                                    return;
+                                }
+                                user.delete().addOnCompleteListener(authDelete -> {
+                                    if (authDelete.isSuccessful()) {
                                         done.onDone(null);
                                         return;
                                     }
-                                    user.delete().addOnCompleteListener(authDelete -> {
-                                        if (authDelete.isSuccessful()) {
-                                            done.onDone(null);
-                                            return;
-                                        }
-                                        Exception error = authDelete.getException();
-                                        if (error instanceof FirebaseAuthRecentLoginRequiredException) {
-                                            done.onDone(REQUIRES_RECENT_LOGIN);
-                                            return;
-                                        }
-                                        done.onDone(error != null && error.getMessage() != null
-                                                ? error.getMessage()
-                                                : "Hesap silinemedi.");
-                                    });
-                                })));
+                                    Exception error = authDelete.getException();
+                                    if (error instanceof FirebaseAuthRecentLoginRequiredException) {
+                                        done.onDone(REQUIRES_RECENT_LOGIN);
+                                        return;
+                                    }
+                                    ParentPush.endAccountDeletion();
+                                    done.onDone(error != null && error.getMessage() != null
+                                            ? error.getMessage()
+                                            : "Hesap silinemedi.");
+                                });
+                            }));
+
+            if (alreadyDeleted || !parentDoc.exists()) {
+                afterParentWrite.run();
+            } else if (!studentNos.isEmpty()) {
+                Map<String, Object> tombstone = new HashMap<>();
+                tombstone.put("deletedByParent", true);
+                tombstone.put("deletedAt", FieldValue.serverTimestamp());
+                tombstone.put("deletedStudentNos", studentNos);
+                tombstone.put("studentNos", new java.util.ArrayList<String>());
+                parentRef.set(tombstone).addOnCompleteListener(writeTask -> {
+                    if (!writeTask.isSuccessful()) {
+                        ParentPush.endAccountDeletion();
+                        Exception error = writeTask.getException();
+                        done.onDone(error != null && error.getMessage() != null
+                                ? error.getMessage()
+                                : "Hesap silinemedi.");
+                        return;
+                    }
+                    afterParentWrite.run();
+                });
+            } else {
+                parentRef.delete().addOnCompleteListener(writeTask -> {
+                    if (!writeTask.isSuccessful()) {
+                        ParentPush.endAccountDeletion();
+                        Exception error = writeTask.getException();
+                        done.onDone(error != null && error.getMessage() != null
+                                ? error.getMessage()
+                                : "Hesap silinemedi.");
+                        return;
+                    }
+                    afterParentWrite.run();
+                });
+            }
+        });
+    }
+
+    private static java.util.List<String> normalizedStudentNos(Object raw) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (!(raw instanceof java.util.List)) return out;
+        for (Object item : (java.util.List<?>) raw) {
+            if (item == null) continue;
+            String text = String.valueOf(item).trim();
+            if (text.isEmpty() || "null".equals(text)) continue;
+            if (item instanceof Number) {
+                text = String.valueOf(((Number) item).longValue());
+            }
+            if (!out.contains(text)) out.add(text);
+        }
+        return out;
     }
 
     private static void deleteOwnRequests(String schoolId, String uid, Runnable next) {

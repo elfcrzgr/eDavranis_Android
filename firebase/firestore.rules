@@ -57,7 +57,16 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["studentNos"])
           && request.resource.data.studentNos is list
           && resource.data.studentNos.hasAll(request.resource.data.studentNos)
-          && request.resource.data.studentNos.size() < resource.data.studentNos.size());
+          && request.resource.data.studentNos.size() < resource.data.studentNos.size())
+        || (signedIn()
+          && request.auth.uid == parentId
+          && request.resource.data.keys().hasOnly(["deletedByParent", "deletedAt", "deletedStudentNos", "studentNos"])
+          && request.resource.data.deletedByParent == true
+          && request.resource.data.deletedAt is timestamp
+          && request.resource.data.deletedStudentNos is list
+          && request.resource.data.deletedStudentNos.size() > 0
+          && request.resource.data.studentNos is list
+          && request.resource.data.studentNos.size() == 0);
       allow delete: if signedIn() && request.auth.uid == parentId;
     }
   }

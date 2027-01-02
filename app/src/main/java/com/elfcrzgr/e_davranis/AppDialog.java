@@ -88,6 +88,7 @@ final class AppDialog {
             dialog.getWindow().setLayout(
                     android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                     android.view.ViewGroup.LayoutParams.MATCH_PARENT);
+            dialog.getWindow().setGravity(android.view.Gravity.CENTER);
         }
         dialog.setCanceledOnTouchOutside(false);
         return dialog;

@@ -130,7 +130,7 @@ public class ParentRequestsAdminActivity extends AppCompatActivity {
         String studentName = match != null && !match.realName.isEmpty() ? match.realName : value(doc, "studentName");
         String studentNo = value(doc, "studentNo");
         String message = "Merhaba, eDavranış uygulaması için " + studentName + " (" + studentNo
-                + ") adına veli kayıt başvurusu geldi. Bu başvuruyu siz mi yaptınız? (Evet / Hayır)";
+                + ") adına veli kayıt başvurusu geldi. Bu başvuruyu siz mi yaptınız? Lütfen yalnızca *EVET* veya *HAYIR* yazarak yanıt veriniz.";
         String encoded;
         try {
             encoded = java.net.URLEncoder.encode(message, "UTF-8").replace("+", "%20");

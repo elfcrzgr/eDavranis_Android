@@ -37,7 +37,7 @@ public class MainActivity extends AppCompatActivity {
     private EditText etSearchNameNo, etSearchClass;
     private ImageButton btnSortOptions;
     private int currentSortType = 4; // VARSAYILAN: 4 (En Son İşlem Görenler)
-    private TextView tvWelcome, tvLogout, tvChangePassword, tvParentRequests;
+    private TextView tvWelcome, tvLogout, tvParentRequests;
     private FirebaseFirestore db = FirebaseFirestore.getInstance();
     private String schoolID = "";
     private InterstitialAdManager interstitialAdManager;
@@ -107,7 +107,6 @@ public class MainActivity extends AppCompatActivity {
 
         tvWelcome = findViewById(R.id.tvWelcome);
         tvLogout = findViewById(R.id.tvLogout);
-        tvChangePassword = findViewById(R.id.tvChangePassword);
         tvParentRequests = findViewById(R.id.tvParentRequests);
         setupParentRequestsEntry();
         rvStudents = findViewById(R.id.rvStudentList);
@@ -132,7 +131,7 @@ public class MainActivity extends AppCompatActivity {
         startListeningStudents();
         updateTeacherInfo();
 
-        tvChangePassword.setOnClickListener(v -> showChangePasswordDialog());
+        tvWelcome.setOnClickListener(v -> showChangePasswordDialog());
         tvLogout.setOnClickListener(v -> {
             SessionHelper.logout(this);
             Intent intent = SessionHelper.loginIntent(this);
@@ -433,6 +432,12 @@ public class MainActivity extends AppCompatActivity {
                                     fullText.length(),
                                     android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
                             );
+                            spannable.setSpan(
+                                    new android.text.style.UnderlineSpan(),
+                                    prefix.length(),
+                                    fullText.length(),
+                                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                            );
 
                             tvWelcome.setText(spannable);
                         }
@@ -441,18 +446,22 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showChangePasswordDialog() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        LayoutInflater inflater = getLayoutInflater();
-        View dialogView = inflater.inflate(R.layout.dialog_change_password, null);
-        builder.setView(dialogView);
-        AlertDialog dialog = builder.create();
-        if (dialog.getWindow() != null) dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        com.google.android.material.textfield.TextInputEditText etCurrentPassword = dialogView.findViewById(R.id.etCurrentPassword);
-        com.google.android.material.textfield.TextInputEditText etNewPassword = dialogView.findViewById(R.id.etNewPassword);
-        com.google.android.material.textfield.TextInputEditText etConfirmPassword = dialogView.findViewById(R.id.etConfirmPassword);
-        TextView tvDemoWarning = dialogView.findViewById(R.id.tvDemoPasswordWarning);
-        Button btnCancel = dialogView.findViewById(R.id.btnCancelPass);
-        Button btnUpdate = dialogView.findViewById(R.id.btnUpdatePass);
+        android.app.Dialog dialog = new android.app.Dialog(this);
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        dialog.setContentView(R.layout.dialog_change_password);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            dialog.getWindow().setLayout(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT);
+            dialog.getWindow().setGravity(android.view.Gravity.CENTER);
+        }
+        com.google.android.material.textfield.TextInputEditText etCurrentPassword = dialog.findViewById(R.id.etCurrentPassword);
+        com.google.android.material.textfield.TextInputEditText etNewPassword = dialog.findViewById(R.id.etNewPassword);
+        com.google.android.material.textfield.TextInputEditText etConfirmPassword = dialog.findViewById(R.id.etConfirmPassword);
+        TextView tvDemoWarning = dialog.findViewById(R.id.tvDemoPasswordWarning);
+        Button btnCancel = dialog.findViewById(R.id.btnCancelPass);
+        Button btnUpdate = dialog.findViewById(R.id.btnUpdatePass);
 
         boolean demo = SessionHelper.isDemoTeacher();
         if (demo) {
@@ -473,7 +482,7 @@ public class MainActivity extends AppCompatActivity {
         dialog.show();
     }
 
-    private void updatePasswordWithReauth(AlertDialog dialog, String currentPassword, String newPassword,
+    private void updatePasswordWithReauth(android.app.Dialog dialog, String currentPassword, String newPassword,
                                           String confirmPassword, Button btnUpdate) {
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
         if (user == null || user.getEmail() == null) return;

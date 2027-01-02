@@ -107,37 +107,47 @@
                     android:layout_marginTop="16dp"
                     android:orientation="vertical" />
 
-                <TextView
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnAnotherRequest"
                     android:layout_width="match_parent"
                     android:layout_height="50dp"
                     android:layout_marginTop="16dp"
-                    android:background="@drawable/bg_parent_btn_primary"
-                    android:clickable="true"
-                    android:drawableStart="@drawable/ic_add_student"
-                    android:drawablePadding="8dp"
-                    android:focusable="true"
-                    android:gravity="center"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:text="Öğrenci Başvurusu Yap"
+                    android:textAllCaps="false"
                     android:textColor="#FFFFFF"
                     android:textSize="15sp"
-                    android:textStyle="bold" />
+                    android:textStyle="bold"
+                    app:backgroundTint="#66BB6A"
+                    app:cornerRadius="12dp"
+                    app:elevation="0dp"
+                    app:icon="@drawable/ic_add_student"
+                    app:iconGravity="textStart"
+                    app:iconPadding="8dp"
+                    app:iconTint="#FFFFFF" />
 
-                <TextView
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnRefreshRequests"
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
                     android:layout_marginTop="10dp"
-                    android:background="@drawable/bg_parent_btn_secondary"
-                    android:clickable="true"
-                    android:drawableStart="@drawable/ic_refresh_status"
-                    android:drawablePadding="8dp"
-                    android:focusable="true"
-                    android:gravity="center"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:text="Durumu Yenile"
+                    android:textAllCaps="false"
                     android:textColor="#334155"
                     android:textSize="15sp"
-                    android:textStyle="bold" />
+                    android:textStyle="bold"
+                    app:backgroundTint="#F1F5F9"
+                    app:cornerRadius="12dp"
+                    app:elevation="0dp"
+                    app:icon="@drawable/ic_refresh_status"
+                    app:iconGravity="textStart"
+                    app:iconPadding="8dp"
+                    app:iconTint="#334155"
+                    app:strokeColor="#CBD5E1"
+                    app:strokeWidth="1.5dp" />
 
                 <TextView
                     android:id="@+id/btnPendingLogout"

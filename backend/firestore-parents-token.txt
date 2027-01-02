@@ -20,7 +20,7 @@ match /Schools/{schoolId}/ParentRequests/{requestId} {
     && request.auth.token.email == "bilisim@bilisim.com";
 }
 
-2) Parents belgesi geriye dönük uyumlu kalsın. Veli yalnızca kendi bildirim ve iletişim alanlarını yazabilsin; studentNos alanını kendisi ekleyemesin. Yönetici onayda Parents belgesini birleştirebilsin ve veliyi öğrenciden kaldırabilsin.
+2) Parents belgesi geriye dönük uyumlu kalsın. Veli yalnızca kendi bildirim ve iletişim alanlarını yazabilsin; studentNos alanına öğrenci ekleyemesin. Veli kendi studentNos listesinden öğrenci çıkarabilsin. Yönetici onayda Parents belgesini birleştirebilsin ve veliyi öğrenciden kaldırabilsin.
 
 match /Schools/{schoolId}/Parents/{parentId} {
   allow read: if request.auth != null && (
@@ -36,6 +36,11 @@ match /Schools/{schoolId}/Parents/{parentId} {
     || (request.auth.uid == parentId
       && request.resource.data.diff(resource.data).affectedKeys()
         .hasOnly(["email", "fcmToken", "fcmTokens", "platform", "parentName", "parentPhone"]))
+    || (request.auth.uid == parentId
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["studentNos"])
+      && request.resource.data.studentNos is list
+      && resource.data.studentNos.hasAll(request.resource.data.studentNos)
+      && request.resource.data.studentNos.size() < resource.data.studentNos.size())
   );
   allow delete: if request.auth != null && request.auth.uid == parentId;
 }

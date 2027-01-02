@@ -86,70 +86,145 @@ public class StudentDetailActivity extends AppCompatActivity implements HistoryA
 
         observeStudentStats();
         fetchRealtimeHistory();
-        loadLinkedParents();
+        setupLinkedParentsButton();
 
         findViewById(R.id.btnInputInfo).setOnClickListener(v -> openSheet(null));
     }
 
-    private void loadLinkedParents() {
-        LinearLayout box = findViewById(R.id.llAdminParents);
-        if (box == null || !SessionHelper.canCreateInviteCode()) return;
-        box.setVisibility(View.VISIBLE);
+    private void setupLinkedParentsButton() {
+        TextView button = findViewById(R.id.btnLinkedParents);
+        if (button == null) return;
+        if (!SessionHelper.canCreateInviteCode()) {
+            button.setVisibility(View.GONE);
+            return;
+        }
+        button.setVisibility(View.VISIBLE);
+        button.setOnClickListener(v -> showLinkedParentsSheet());
+        refreshLinkedParentsButton();
+    }
+
+    private void refreshLinkedParentsButton() {
+        TextView button = findViewById(R.id.btnLinkedParents);
+        if (button == null || !SessionHelper.canCreateInviteCode()) return;
         ParentRequests.loadLinkedParents(schoolID, studentNoStr, (docs, error) -> {
-            box.removeAllViews();
-            TextView title = new TextView(this);
-            title.setText("Bağlı veliler");
-            title.setTextColor(0xFF202124);
-            title.setTextSize(16);
-            title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
-            box.addView(title);
+            int count = error == null ? docs.size() : 0;
+            button.setText("Bağlı Veliler (" + count + ")  ›");
+        });
+    }
+
+    private void showLinkedParentsSheet() {
+        if (!SessionHelper.canCreateInviteCode()) return;
+        BottomSheetDialog sheet = new BottomSheetDialog(this);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(0xFFF8F9FA);
+        int pad = Math.round(20 * getResources().getDisplayMetrics().density);
+        root.setPadding(pad, pad, pad, pad);
+
+        TextView title = new TextView(this);
+        title.setText("Bağlı Veliler");
+        title.setTextColor(0xFF202124);
+        title.setTextSize(18);
+        title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
+        root.addView(title);
+
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(0, pad / 2, 0, 0);
+        root.addView(list);
+
+        TextView close = new TextView(this);
+        close.setText("Kapat");
+        close.setTextColor(0xFF1A73E8);
+        close.setTextSize(15);
+        close.setPadding(0, pad, 0, 0);
+        close.setOnClickListener(v -> sheet.dismiss());
+        root.addView(close);
+
+        sheet.setContentView(root);
+        sheet.setOnDismissListener(d -> refreshLinkedParentsButton());
+        fillLinkedParentsSheet(list, sheet);
+        sheet.show();
+    }
+
+    private void fillLinkedParentsSheet(LinearLayout list, BottomSheetDialog sheet) {
+        ParentRequests.loadLinkedParents(schoolID, studentNoStr, (docs, error) -> {
+            list.removeAllViews();
             if (error != null) {
                 TextView err = new TextView(this);
                 err.setText(error);
-                box.addView(err);
+                err.setTextColor(0xFFD93025);
+                list.addView(err);
                 return;
             }
             if (docs.isEmpty()) {
                 TextView empty = new TextView(this);
                 empty.setText("Bu öğrenciye bağlı veli yok.");
                 empty.setTextColor(0xFF5F6368);
-                box.addView(empty);
+                empty.setTextSize(15);
+                list.addView(empty);
                 return;
             }
             for (DocumentSnapshot doc : docs) {
-                LinearLayout row = new LinearLayout(this);
-                row.setOrientation(LinearLayout.VERTICAL);
-                row.setPadding(0, 12, 0, 8);
-                TextView info = new TextView(this);
-                String approvedBy = doc.getString("approvedBy");
-                com.google.firebase.Timestamp approvedAt = doc.getTimestamp("approvedAt");
-                String when = approvedAt == null ? "" : android.text.format.DateFormat.format("dd.MM.yyyy HH:mm", approvedAt.toDate()).toString();
-                info.setText(text(doc, "parentName") + "\n" + text(doc, "parentPhone") + "\n"
-                        + text(doc, "email") + "\nOnaylayan: " + (approvedBy == null ? "-" : approvedBy)
-                        + (when.isEmpty() ? "" : " · " + when));
-                info.setTextColor(0xFF202124);
-                Button remove = new Button(this);
-                remove.setText("Kaldır");
-                remove.setAllCaps(false);
-                String parentUid = doc.getId();
-                String parentName = text(doc, "parentName");
-                remove.setOnClickListener(v -> new AlertDialog.Builder(this)
-                        .setTitle("Veli kaldırılsın mı?")
-                        .setMessage((parentName.isEmpty() ? "Bu veli" : parentName) + " bu öğrenciden kaldırılacak.")
-                        .setPositiveButton("Kaldır", (d, w) -> ParentRequests.unlink(schoolID, parentUid, studentNoStr, unlinkError -> {
-                            if (unlinkError != null) {
-                                new AlertDialog.Builder(this).setMessage(unlinkError).setPositiveButton("Tamam", null).show();
-                            } else {
-                                loadLinkedParents();
-                            }
-                        }))
-                        .setNegativeButton("Vazgeç", null)
-                        .show());
-                row.addView(info);
-                row.addView(remove);
-                box.addView(row);
+                list.addView(linkedParentCard(doc, list, sheet));
             }
         });
+    }
+
+    private View linkedParentCard(DocumentSnapshot doc, LinearLayout list, BottomSheetDialog sheet) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        int pad = Math.round(14 * getResources().getDisplayMetrics().density);
+        card.setPadding(pad, pad, pad, pad);
+        card.setBackgroundColor(0xFFFFFFFF);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.bottomMargin = Math.round(10 * getResources().getDisplayMetrics().density);
+        card.setLayoutParams(params);
+
+        String name = text(doc, "parentName");
+        String phone = text(doc, "parentPhone");
+        String email = text(doc, "email");
+        String approvedBy = text(doc, "approvedBy");
+        com.google.firebase.Timestamp approvedAt = doc.getTimestamp("approvedAt");
+        String when = approvedAt == null ? "" : android.text.format.DateFormat.format("dd.MM.yyyy HH:mm", approvedAt.toDate()).toString();
+        if (!name.isEmpty()) card.addView(sheetLine(name, 0xFF202124, 16, true));
+        if (!phone.isEmpty()) card.addView(sheetLine(phone, 0xFF202124, 14, false));
+        if (!email.isEmpty()) card.addView(sheetLine(email, 0xFF5F6368, 14, false));
+        card.addView(sheetLine("Onaylayan: " + (approvedBy.isEmpty() ? "-" : approvedBy)
+                + (when.isEmpty() ? "" : " · " + when), 0xFF5F6368, 12, false));
+
+        TextView remove = new TextView(this);
+        remove.setText("Kaldır");
+        remove.setTextColor(0xFFD93025);
+        remove.setTextSize(14);
+        remove.setTypeface(remove.getTypeface(), android.graphics.Typeface.BOLD);
+        remove.setPadding(0, pad / 2, 0, 0);
+        String parentUid = doc.getId();
+        remove.setOnClickListener(v -> new AlertDialog.Builder(this)
+                .setTitle("Veli kaldırılsın mı?")
+                .setMessage((name.isEmpty() ? "Bu veli" : name) + " bu öğrenciden kaldırılacak.")
+                .setPositiveButton("Kaldır", (d, w) -> ParentRequests.unlink(schoolID, parentUid, studentNoStr, unlinkError -> {
+                    if (unlinkError != null) {
+                        new AlertDialog.Builder(this).setMessage(unlinkError).setPositiveButton("Tamam", null).show();
+                    } else {
+                        fillLinkedParentsSheet(list, sheet);
+                        refreshLinkedParentsButton();
+                    }
+                }))
+                .setNegativeButton("Vazgeç", null)
+                .show());
+        card.addView(remove);
+        return card;
+    }
+
+    private TextView sheetLine(String text, int color, int size, boolean bold) {
+        TextView view = new TextView(this);
+        view.setText(text);
+        view.setTextColor(color);
+        view.setTextSize(size);
+        if (bold) view.setTypeface(view.getTypeface(), android.graphics.Typeface.BOLD);
+        return view;
     }
 
     private String text(DocumentSnapshot doc, String key) {

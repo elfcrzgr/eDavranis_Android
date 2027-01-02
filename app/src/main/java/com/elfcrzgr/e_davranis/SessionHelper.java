@@ -114,6 +114,6 @@ public final class SessionHelper {
     public static boolean canCreateInviteCode() {
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
         return user != null && user.getEmail() != null
-                && INVITE_ADMIN_EMAIL.equals(user.getEmail().toLowerCase(Locale.ROOT));
+                && INVITE_ADMIN_EMAIL.equals(user.getEmail().trim().toLowerCase(Locale.ROOT));
     }
 }

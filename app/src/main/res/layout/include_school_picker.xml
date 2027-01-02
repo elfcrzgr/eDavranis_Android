@@ -22,6 +22,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:hint="Okul Seçin"
+        android:importantForAutofill="noExcludeDescendants"
         android:visibility="gone"
         app:boxBackgroundColor="#FFFFFF"
         app:boxCornerRadiusBottomEnd="12dp"

@@ -18,7 +18,8 @@ import com.google.firebase.firestore.Source;
 public class LoginActivity extends AppCompatActivity {
 
     private FirebaseAuth mAuth;
-    private EditText etEmail, etPassword, etSchoolCode;
+    private EditText etEmail, etPassword;
+    private SchoolPicker schoolPicker;
     private Button btnLogin, btnDemoLogin;
     private TextView tvRegister;
     private boolean isLoading = false;
@@ -40,7 +41,6 @@ public class LoginActivity extends AppCompatActivity {
         mAuth = FirebaseAuth.getInstance();
         etEmail = findViewById(R.id.etEmail);
         etPassword = findViewById(R.id.etPassword);
-        etSchoolCode = findViewById(R.id.etSchoolCode);
         btnLogin = findViewById(R.id.btnLogin);
         btnDemoLogin = findViewById(R.id.btnDemoLogin);
         tvRegister = findViewById(R.id.tvRegister);
@@ -48,11 +48,10 @@ public class LoginActivity extends AppCompatActivity {
         String savedEmail = SessionHelper.prefs(this).getString(SessionHelper.KEY_EMAIL, "");
         String savedSchool = SessionHelper.schoolId(this);
         if (!savedEmail.isEmpty()) etEmail.setText(savedEmail);
-        if (!savedSchool.isEmpty()) etSchoolCode.setText(savedSchool);
+        schoolPicker = new SchoolPicker(findViewById(R.id.schoolPicker), savedSchool, false);
 
         etEmail.clearFocus();
         etPassword.clearFocus();
-        etSchoolCode.clearFocus();
 
         tvRegister.setOnClickListener(v -> {
             Intent emailIntent = new Intent(Intent.ACTION_SENDTO);
@@ -69,7 +68,7 @@ public class LoginActivity extends AppCompatActivity {
 
         btnLogin.setOnClickListener(v -> performLogin());
         btnDemoLogin.setOnClickListener(v -> {
-            etSchoolCode.setText("demo-okul");
+            schoolPicker.selectId("demo-okul");
             etEmail.setText("demo@edavranis.com");
             etPassword.setText("123456");
             performLogin();
@@ -83,10 +82,10 @@ public class LoginActivity extends AppCompatActivity {
     private void performLogin() {
         String email = textOf(etEmail).trim();
         String password = textOf(etPassword);
-        String school = SessionHelper.sanitizeSchool(textOf(etSchoolCode));
+        String school = schoolPicker.selectedId();
 
-        if (email.isEmpty() || password.isEmpty() || textOf(etSchoolCode).trim().isEmpty()) {
-            show("Lütfen tüm alanları doldurun!");
+        if (email.isEmpty() || password.isEmpty() || school.isEmpty()) {
+            show(school.isEmpty() ? "Lütfen bir okul seçin." : "Lütfen tüm alanları doldurun!");
             return;
         }
         if (school.isEmpty()) {

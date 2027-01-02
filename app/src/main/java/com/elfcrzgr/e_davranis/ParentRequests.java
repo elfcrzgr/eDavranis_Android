@@ -4,6 +4,7 @@ import com.google.firebase.Timestamp;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.FieldPath;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.QuerySnapshot;
@@ -13,6 +14,7 @@ import com.google.firebase.firestore.WriteBatch;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 final class ParentRequests {
@@ -174,6 +176,95 @@ final class ParentRequests {
 
     static void unlink(String schoolId, String parentUid, String studentNo, Done done) {
         String no = cleanStudentNo(studentNo);
+        List<Object> values = studentNoValues(no);
+        FirebaseFirestore.getInstance()
+                .collection("Schools").document(schoolId)
+                .collection("Parents").document(parentUid)
+                .update(
+                        FieldPath.of("studentNos"), FieldValue.arrayRemove(values.toArray()),
+                        FieldPath.of("studentLinks", no), FieldValue.delete())
+                .addOnCompleteListener(task -> done.onDone(task.isSuccessful() ? null : message(task.getException())));
+    }
+
+    interface MatchDone {
+        void onDone(StudentMatch match, String error);
+    }
+
+    static final class StudentMatch {
+        static final int MATCHED = 1;
+        static final int MISMATCH = 2;
+        static final int MISSING = 3;
+
+        final int kind;
+        final String realName;
+        final String realClass;
+
+        StudentMatch(int kind, String realName, String realClass) {
+            this.kind = kind;
+            this.realName = realName == null ? "" : realName;
+            this.realClass = realClass == null ? "" : realClass;
+        }
+    }
+
+    static void loadStudents(String schoolId, ListDone done) {
+        FirebaseFirestore.getInstance()
+                .collection("Schools").document(schoolId)
+                .collection("Students")
+                .get()
+                .addOnCompleteListener(task -> {
+                    if (!task.isSuccessful() || task.getResult() == null) {
+                        done.onDone(new ArrayList<>(), message(task.getException()));
+                        return;
+                    }
+                    done.onDone(task.getResult().getDocuments(), null);
+                });
+    }
+
+    static StudentMatch matchStudent(DocumentSnapshot request, List<DocumentSnapshot> students) {
+        String studentNo = fieldText(request, "studentNo");
+        DocumentSnapshot found = null;
+        for (DocumentSnapshot student : students) {
+            if (sameStudentNo(studentNo, student)) {
+                found = student;
+                break;
+            }
+        }
+        if (found == null) return new StudentMatch(StudentMatch.MISSING, "", "");
+        String realName = fieldText(found, "name");
+        String realClass = fieldText(found, "studentClass");
+        boolean nameOk = normalizeName(fieldText(request, "studentName")).equals(normalizeName(realName));
+        boolean classOk = normalizeClass(fieldText(request, "studentClass")).equals(normalizeClass(realClass));
+        return new StudentMatch(nameOk && classOk ? StudentMatch.MATCHED : StudentMatch.MISMATCH, realName, realClass);
+    }
+
+    static String fieldText(DocumentSnapshot doc, String key) {
+        Object value = doc.get(key);
+        return value == null ? "" : String.valueOf(value).trim();
+    }
+
+    private static boolean sameStudentNo(String requestNo, DocumentSnapshot student) {
+        String want = stripAtp(requestNo);
+        if (want.isEmpty()) return false;
+        if (stripAtp(student.getId()).equalsIgnoreCase(want)) return true;
+        return stripAtp(fieldText(student, "studentNo")).equalsIgnoreCase(want);
+    }
+
+    private static String stripAtp(String value) {
+        String clean = value == null ? "" : value.trim();
+        if (clean.regionMatches(true, 0, "ATP_", 0, 4)) return clean.substring(4).trim();
+        return clean;
+    }
+
+    private static String normalizeName(String value) {
+        return value == null ? "" : value.trim().toLowerCase(new Locale("tr", "TR")).replaceAll("\\s+", " ");
+    }
+
+    private static String normalizeClass(String value) {
+        if (value == null) return "";
+        return value.trim().toLowerCase(new Locale("tr", "TR")).replace(" ", "").replace("-", "");
+    }
+
+    private static List<Object> studentNoValues(String no) {
         List<Object> values = new ArrayList<>();
         values.add(no);
         if (no.matches("\\d+")) {
@@ -184,11 +275,7 @@ final class ParentRequests {
             } catch (NumberFormatException ignored) {
             }
         }
-        FirebaseFirestore.getInstance()
-                .collection("Schools").document(schoolId)
-                .collection("Parents").document(parentUid)
-                .update("studentNos", FieldValue.arrayRemove(values.toArray()))
-                .addOnCompleteListener(task -> done.onDone(task.isSuccessful() ? null : message(task.getException())));
+        return values;
     }
 
     static String statusLabel(String status) {

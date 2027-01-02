@@ -15,9 +15,17 @@ import androidx.appcompat.widget.Toolbar;
 
 import com.google.firebase.firestore.DocumentSnapshot;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 public class ParentRequestsAdminActivity extends AppCompatActivity {
     private LinearLayout list;
     private TextView empty;
+    private final List<DocumentSnapshot> students = new ArrayList<>();
+    private final Map<String, ParentRequests.StudentMatch> matches = new HashMap<>();
+    private boolean studentsLoaded;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -42,15 +50,25 @@ public class ParentRequestsAdminActivity extends AppCompatActivity {
     private void load() {
         String school = SessionHelper.schoolId(this);
         ParentRequests.loadPending(school, (docs, error) -> {
-            list.removeAllViews();
             if (error != null) {
+                list.removeAllViews();
                 empty.setVisibility(View.VISIBLE);
                 empty.setText(error);
                 return;
             }
-            empty.setVisibility(docs.isEmpty() ? View.VISIBLE : View.GONE);
-            empty.setText("Onay bekleyen başvuru yok.");
-            for (DocumentSnapshot doc : docs) list.addView(card(doc));
+            ParentRequests.loadStudents(school, (studentDocs, studentError) -> {
+                students.clear();
+                matches.clear();
+                studentsLoaded = studentError == null;
+                if (studentError == null) students.addAll(studentDocs);
+                list.removeAllViews();
+                empty.setVisibility(docs.isEmpty() ? View.VISIBLE : View.GONE);
+                empty.setText(studentError == null ? "Onay bekleyen başvuru yok." : studentError);
+                for (DocumentSnapshot doc : docs) {
+                    if (studentsLoaded) matches.put(doc.getId(), ParentRequests.matchStudent(doc, students));
+                    list.addView(card(doc));
+                }
+            });
         });
     }
 
@@ -70,6 +88,7 @@ public class ParentRequestsAdminActivity extends AppCompatActivity {
         card.addView(line(value(doc, "studentName") + "  ·  " + value(doc, "studentClass")
                 + "  ·  No: " + value(doc, "studentNo")));
         card.addView(line(ParentRequests.dateLabel(doc)));
+        addMatchBadge(card, doc);
 
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
@@ -110,10 +129,50 @@ public class ParentRequestsAdminActivity extends AppCompatActivity {
         startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + digits)));
     }
 
+    private void addMatchBadge(LinearLayout card, DocumentSnapshot doc) {
+        ParentRequests.StudentMatch match = matches.get(doc.getId());
+        if (match == null) return;
+        TextView badge = new TextView(this);
+        badge.setTextSize(13);
+        badge.setPadding(0, 0, 0, 8);
+        if (match.kind == ParentRequests.StudentMatch.MATCHED) {
+            badge.setText("Eşleşti");
+            badge.setTextColor(0xFF1E8E3E);
+        } else if (match.kind == ParentRequests.StudentMatch.MISMATCH) {
+            badge.setText("Uyuşmazlık");
+            badge.setTextColor(0xFFE37400);
+            card.addView(badge);
+            TextView real = line("Sistemde: " + match.realName + " (" + match.realClass + ")");
+            real.setTextColor(0xFFE37400);
+            card.addView(real);
+            return;
+        } else {
+            badge.setText("Öğrenci bulunamadı");
+            badge.setTextColor(0xFFD93025);
+        }
+        card.addView(badge);
+    }
+
     private void confirmApprove(DocumentSnapshot doc) {
+        if (!studentsLoaded) {
+            show("Öğrenci kayıtları yüklenemedi. Onaylamadan önce tekrar deneyin.");
+            return;
+        }
+        ParentRequests.StudentMatch match = matches.get(doc.getId());
+        if (match == null || match.kind == ParentRequests.StudentMatch.MISSING) {
+            show("Bu numarada kayıtlı öğrenci bulunamadı. Başvuruyu reddedebilirsiniz.");
+            return;
+        }
+        String message = value(doc, "parentName") + " / " + value(doc, "studentName");
+        if (match.kind == ParentRequests.StudentMatch.MISMATCH) {
+            message = "Başvurudaki bilgi sistemdeki kayıtla uyuşmuyor.\n\n"
+                    + "Sistemde: " + match.realName + " (" + match.realClass + ")\n"
+                    + "Başvuruda: " + value(doc, "studentName") + " (" + value(doc, "studentClass") + ")\n\n"
+                    + "Yine de onaylamak istiyor musunuz?";
+        }
         new AlertDialog.Builder(this)
                 .setTitle("Başvuru onaylansın mı?")
-                .setMessage(value(doc, "parentName") + " / " + value(doc, "studentName"))
+                .setMessage(message)
                 .setPositiveButton("Onayla", (d, w) -> ParentRequests.approve(SessionHelper.schoolId(this), doc, error -> {
                     if (error != null) show(error);
                     else load();
@@ -138,8 +197,7 @@ public class ParentRequestsAdminActivity extends AppCompatActivity {
     }
 
     private String value(DocumentSnapshot doc, String key) {
-        String text = doc.getString(key);
-        return text == null ? "" : text;
+        return ParentRequests.fieldText(doc, key);
     }
 
     private void show(String message) {

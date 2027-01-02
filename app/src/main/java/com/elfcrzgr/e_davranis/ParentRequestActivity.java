@@ -49,6 +49,14 @@ public class ParentRequestActivity extends AppCompatActivity {
         etStudentNo = findViewById(R.id.etRequestStudentNo);
         actClass = findViewById(R.id.actRequestClass);
         etClassFallback = findViewById(R.id.etRequestClassFallback);
+        etStudentName.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        etStudentNo.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        etClassFallback.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        actClass.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        etName.setAutofillHints(View.AUTOFILL_HINT_NAME);
+        etPhone.setAutofillHints(View.AUTOFILL_HINT_PHONE);
+        etEmail.setAutofillHints(View.AUTOFILL_HINT_EMAIL_ADDRESS);
+        etPassword.setAutofillHints("newPassword");
         classDropdown = findViewById(R.id.tilRequestClass);
         classFallback = findViewById(R.id.tilRequestClassFallback);
         actClass.setOnClickListener(v -> actClass.showDropDown());

@@ -53,6 +53,8 @@
                 android:id="@+id/etParentEmail"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:autofillHints="emailAddress"
+                android:importantForAutofill="yes"
                 android:inputType="textEmailAddress"
                 android:textColor="#202124"
                 android:textColorHint="#5F6368" />
@@ -74,6 +76,8 @@
                 android:id="@+id/etParentPassword"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:autofillHints="password"
+                android:importantForAutofill="yes"
                 android:inputType="textPassword"
                 android:textColor="#202124"
                 android:textColorHint="#5F6368" />
@@ -102,6 +106,7 @@
                 android:id="@+id/etInviteCode"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:importantForAutofill="no"
                 android:inputType="textCapCharacters"
                 android:textColor="#202124"
                 android:textColorHint="#5F6368" />

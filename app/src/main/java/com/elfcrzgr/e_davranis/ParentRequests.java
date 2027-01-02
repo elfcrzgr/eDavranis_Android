@@ -108,12 +108,29 @@ final class ParentRequests {
             return;
         }
         String parentUid = request.getString("parentUid");
-        String studentNo = cleanStudentNo(request.getString("studentNo"));
-        if (parentUid == null || studentNo.isEmpty()) {
+        String requestNo = cleanStudentNo(fieldText(request, "studentNo"));
+        if (parentUid == null || requestNo.isEmpty()) {
             done.onDone("Başvuru eksik.");
             return;
         }
-        findLinkedParents(schoolId, studentNo, (docs, error) -> {
+        loadStudents(schoolId, (students, studentError) -> {
+            if (studentError != null) {
+                done.onDone(studentError);
+                return;
+            }
+            String studentNo = canonicalStudentNo(requestNo, students);
+            approveWithStudentNo(schoolId, request, parentUid, studentNo, requestNo, done);
+        });
+    }
+
+    private static void approveWithStudentNo(String schoolId, DocumentSnapshot request, String parentUid,
+                                             String studentNo, String requestNo, Done done) {
+        FirebaseUser admin = FirebaseAuth.getInstance().getCurrentUser();
+        if (admin == null || admin.getEmail() == null) {
+            done.onDone("Onaylanamadı.");
+            return;
+        }
+        findLinkedParentsForForms(schoolId, studentNo, requestNo, (docs, error) -> {
             if (error != null) {
                 done.onDone(error);
                 return;
@@ -198,11 +215,13 @@ final class ParentRequests {
         final int kind;
         final String realName;
         final String realClass;
+        final String canonicalNo;
 
-        StudentMatch(int kind, String realName, String realClass) {
+        StudentMatch(int kind, String realName, String realClass, String canonicalNo) {
             this.kind = kind;
             this.realName = realName == null ? "" : realName;
             this.realClass = realClass == null ? "" : realClass;
+            this.canonicalNo = canonicalNo == null ? "" : canonicalNo;
         }
     }
 
@@ -229,12 +248,28 @@ final class ParentRequests {
                 break;
             }
         }
-        if (found == null) return new StudentMatch(StudentMatch.MISSING, "", "");
+        if (found == null) return new StudentMatch(StudentMatch.MISSING, "", "", "");
         String realName = fieldText(found, "name");
         String realClass = fieldText(found, "studentClass");
         boolean nameOk = normalizeName(fieldText(request, "studentName")).equals(normalizeName(realName));
         boolean classOk = normalizeClass(fieldText(request, "studentClass")).equals(normalizeClass(realClass));
-        return new StudentMatch(nameOk && classOk ? StudentMatch.MATCHED : StudentMatch.MISMATCH, realName, realClass);
+        return new StudentMatch(
+                nameOk && classOk ? StudentMatch.MATCHED : StudentMatch.MISMATCH,
+                realName,
+                realClass,
+                storedStudentNo(found));
+    }
+
+    static String canonicalStudentNo(String requestNo, List<DocumentSnapshot> students) {
+        for (DocumentSnapshot student : students) {
+            if (sameStudentNo(requestNo, student)) return storedStudentNo(student);
+        }
+        return cleanStudentNo(requestNo);
+    }
+
+    private static String storedStudentNo(DocumentSnapshot student) {
+        String stored = fieldText(student, "studentNo");
+        return stored.isEmpty() ? student.getId() : stored;
     }
 
     static String fieldText(DocumentSnapshot doc, String key) {
@@ -290,15 +325,42 @@ final class ParentRequests {
         return android.text.format.DateFormat.format("dd.MM.yyyy HH:mm", created.toDate()).toString();
     }
 
+    private static void findLinkedParentsForForms(String schoolId, String canonicalNo, String requestNo, ListDone done) {
+        List<String> forms = new ArrayList<>();
+        addForm(forms, canonicalNo);
+        addForm(forms, stripAtp(canonicalNo));
+        addForm(forms, requestNo);
+        addForm(forms, stripAtp(requestNo));
+        findLinkedParents(schoolId, forms, done);
+    }
+
+    private static void addForm(List<String> forms, String value) {
+        String clean = cleanStudentNo(value);
+        if (!clean.isEmpty() && !forms.contains(clean)) forms.add(clean);
+    }
+
     private static void findLinkedParents(String schoolId, String studentNo, ListDone done) {
+        List<String> forms = new ArrayList<>();
+        addForm(forms, studentNo);
+        addForm(forms, stripAtp(studentNo));
+        findLinkedParents(schoolId, forms, done);
+    }
+
+    private static void findLinkedParents(String schoolId, List<String> forms, ListDone done) {
         FirebaseFirestore db = FirebaseFirestore.getInstance();
         List<Object> lookups = new ArrayList<>();
-        lookups.add(studentNo);
-        if (studentNo.matches("\\d+")) {
-            try {
-                lookups.add(Long.parseLong(studentNo));
-            } catch (NumberFormatException ignored) {
+        for (String studentNo : forms) {
+            lookups.add(studentNo);
+            if (studentNo.matches("\\d+")) {
+                try {
+                    lookups.add(Long.parseLong(studentNo));
+                } catch (NumberFormatException ignored) {
+                }
             }
+        }
+        if (lookups.isEmpty()) {
+            done.onDone(new ArrayList<>(), null);
+            return;
         }
         Map<String, DocumentSnapshot> found = new HashMap<>();
         final int[] left = {lookups.size()};

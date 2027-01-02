@@ -93,7 +93,7 @@ public class ParentRequestsAdminActivity extends AppCompatActivity {
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
         actions.addView(button("Ara", v -> dial(phone)));
-        actions.addView(button("WhatsApp", v -> whatsapp(phone)));
+        actions.addView(button("WhatsApp", v -> whatsapp(doc, phone)));
         actions.addView(button("Onayla", v -> confirmApprove(doc)));
         actions.addView(button("Reddet", v -> askReject(doc)));
         card.addView(actions);
@@ -118,15 +118,26 @@ public class ParentRequestsAdminActivity extends AppCompatActivity {
     }
 
     private void dial(String phone) {
-        if (phone.isEmpty()) return;
-        startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + phone)));
+        String digits = PhoneFormat.digits(phone);
+        if (digits.isEmpty()) return;
+        startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + digits)));
     }
 
-    private void whatsapp(String phone) {
-        String digits = phone.replaceAll("\\D", "");
-        if (digits.startsWith("0")) digits = "90" + digits.substring(1);
+    private void whatsapp(DocumentSnapshot doc, String phone) {
+        String digits = PhoneFormat.whatsappDigits(phone);
         if (digits.isEmpty()) return;
-        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + digits)));
+        ParentRequests.StudentMatch match = matches.get(doc.getId());
+        String studentName = match != null && !match.realName.isEmpty() ? match.realName : value(doc, "studentName");
+        String studentNo = value(doc, "studentNo");
+        String message = "Merhaba, eDavranış uygulaması için " + studentName + " (" + studentNo
+                + ") adına veli kayıt başvurusu geldi. Bu başvuruyu siz mi yaptınız? (Evet / Hayır)";
+        String encoded;
+        try {
+            encoded = java.net.URLEncoder.encode(message, "UTF-8").replace("+", "%20");
+        } catch (java.io.UnsupportedEncodingException error) {
+            encoded = "";
+        }
+        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + digits + "?text=" + encoded)));
     }
 
     private void addMatchBadge(LinearLayout card, DocumentSnapshot doc) {

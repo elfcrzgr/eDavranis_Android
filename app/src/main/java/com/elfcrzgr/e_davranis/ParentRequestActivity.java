@@ -3,6 +3,10 @@ package com.elfcrzgr.e_davranis;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.widget.ArrayAdapter;
+import android.widget.AutoCompleteTextView;
 import android.widget.CheckBox;
 
 import androidx.appcompat.app.AlertDialog;
@@ -19,7 +23,14 @@ public class ParentRequestActivity extends AppCompatActivity {
     private boolean addStudent;
     private boolean loading;
     private CheckBox cbKvkk;
-    private TextInputEditText etName, etPhone, etEmail, etPassword, etStudentName, etClass, etStudentNo;
+    private static final String[] GRADES = {"9", "10", "11", "12", "1", "2", "3", "4", "5", "6", "7", "8"};
+    private static final String[] BRANCHES = {
+            "A", "B", "C", "Ç", "D", "E", "F", "G", "H", "I", "İ", "J", "K", "L", "M",
+            "N", "O", "Ö", "P", "R", "S", "Ş", "T", "U", "Ü", "V", "Y", "Z"
+    };
+
+    private TextInputEditText etName, etPhone, etEmail, etPassword, etStudentName, etStudentNo;
+    private AutoCompleteTextView actGrade, actBranch;
     private SchoolPicker schoolPicker;
 
     @Override
@@ -32,11 +43,17 @@ public class ParentRequestActivity extends AppCompatActivity {
         cbKvkk.setChecked(false);
         etName = findViewById(R.id.etRequestParentName);
         etPhone = findViewById(R.id.etRequestPhone);
+        installPhoneFormatter();
         etEmail = findViewById(R.id.etRequestEmail);
         etPassword = findViewById(R.id.etRequestPassword);
         etStudentName = findViewById(R.id.etRequestStudentName);
-        etClass = findViewById(R.id.etRequestClass);
         etStudentNo = findViewById(R.id.etRequestStudentNo);
+        actGrade = findViewById(R.id.actRequestGrade);
+        actBranch = findViewById(R.id.actRequestBranch);
+        actGrade.setAdapter(new ArrayAdapter<>(this, R.layout.item_school_dropdown, GRADES));
+        actBranch.setAdapter(new ArrayAdapter<>(this, R.layout.item_school_dropdown, BRANCHES));
+        actGrade.setOnClickListener(v -> actGrade.showDropDown());
+        actBranch.setOnClickListener(v -> actBranch.showDropDown());
 
         schoolPicker = new SchoolPicker(
                 findViewById(R.id.schoolPicker),
@@ -63,6 +80,26 @@ public class ParentRequestActivity extends AppCompatActivity {
                 .show();
     }
 
+    private void installPhoneFormatter() {
+        etPhone.addTextChangedListener(new TextWatcher() {
+            private boolean editing;
+
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+
+            @Override
+            public void afterTextChanged(Editable editable) {
+                if (editing) return;
+                String formatted = PhoneFormat.display(editable.toString());
+                if (formatted.equals(editable.toString())) return;
+                editing = true;
+                etPhone.setText(formatted);
+                etPhone.setSelection(formatted.length());
+                editing = false;
+            }
+        });
+    }
+
     private String text(TextInputEditText field) {
         return field.getText() == null ? "" : field.getText().toString().trim();
     }
@@ -75,11 +112,17 @@ public class ParentRequestActivity extends AppCompatActivity {
         }
         String school = schoolPicker.selectedId();
         String name = text(etName);
-        String phone = text(etPhone);
+        String phone = PhoneFormat.display(text(etPhone));
+        if (!PhoneFormat.isValidMobile(phone)) {
+            show("Lütfen geçerli bir cep telefonu girin (örn: 0(533) 919 16 00).");
+            return;
+        }
         String email = text(etEmail);
         String password = text(etPassword);
         String studentName = text(etStudentName);
-        String studentClass = text(etClass);
+        String grade = actGrade.getText() == null ? "" : actGrade.getText().toString().trim();
+        String branch = actBranch.getText() == null ? "" : actBranch.getText().toString().trim();
+        String studentClass = grade.isEmpty() || branch.isEmpty() ? "" : grade + "-" + branch;
         String studentNo = ParentRequests.cleanStudentNo(text(etStudentNo));
         if (school.isEmpty() || name.isEmpty() || phone.isEmpty() || email.isEmpty()
                 || studentName.isEmpty() || studentClass.isEmpty() || studentNo.isEmpty()

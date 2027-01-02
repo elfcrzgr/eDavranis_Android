@@ -44,19 +44,11 @@
             android:text="KVKK Aydınlatma Metni'ni okudum ve anladım."
             android:textColor="#202124" />
 
-        <com.google.android.material.textfield.TextInputLayout
-            android:id="@+id/tilRequestSchool"
+        <include
+            layout="@layout/include_school_picker"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:hint="Okul Kodu"
-            style="@style/LoginOutlinedBox">
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/etRequestSchool"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:inputType="text" />
-        </com.google.android.material.textfield.TextInputLayout>
+            android:layout_marginTop="8dp" />
 
         <com.google.android.material.textfield.TextInputLayout
             android:layout_width="match_parent"

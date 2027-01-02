@@ -10,6 +10,11 @@ service cloud.firestore {
 
     // Bu dosya örnek kurallardır. Yayındaki kurallarınızı silmeden
     // ParentRequests ve Parents bölümlerini mevcut kurallara ekleyin.
+    // Okul belgesinin kendisi herkese okunabilir; alt koleksiyonlar ayrı kurallarla korunur.
+
+    match /Schools/{schoolID} {
+      allow read: if true;
+    }
 
     match /Schools/{schoolId}/ParentRequests/{requestId} {
       allow read: if isParentAdmin()

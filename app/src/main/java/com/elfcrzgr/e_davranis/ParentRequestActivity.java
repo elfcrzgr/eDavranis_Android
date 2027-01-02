@@ -19,7 +19,8 @@ public class ParentRequestActivity extends AppCompatActivity {
     private boolean addStudent;
     private boolean loading;
     private CheckBox cbKvkk;
-    private TextInputEditText etSchool, etName, etPhone, etEmail, etPassword, etStudentName, etClass, etStudentNo;
+    private TextInputEditText etName, etPhone, etEmail, etPassword, etStudentName, etClass, etStudentNo;
+    private SchoolPicker schoolPicker;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -29,7 +30,6 @@ public class ParentRequestActivity extends AppCompatActivity {
 
         cbKvkk = findViewById(R.id.cbKvkk);
         cbKvkk.setChecked(false);
-        etSchool = findViewById(R.id.etRequestSchool);
         etName = findViewById(R.id.etRequestParentName);
         etPhone = findViewById(R.id.etRequestPhone);
         etEmail = findViewById(R.id.etRequestEmail);
@@ -38,16 +38,16 @@ public class ParentRequestActivity extends AppCompatActivity {
         etClass = findViewById(R.id.etRequestClass);
         etStudentNo = findViewById(R.id.etRequestStudentNo);
 
+        schoolPicker = new SchoolPicker(
+                findViewById(R.id.schoolPicker),
+                SessionHelper.schoolId(this),
+                addStudent);
+
         if (addStudent) {
-            etSchool.setText(SessionHelper.schoolId(this));
-            etSchool.setEnabled(false);
             FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
             if (user != null && user.getEmail() != null) etEmail.setText(user.getEmail());
             etEmail.setEnabled(false);
             findViewById(R.id.tilRequestPassword).setVisibility(View.GONE);
-        } else {
-            String saved = SessionHelper.schoolId(this);
-            if (!saved.isEmpty()) etSchool.setText(saved);
         }
 
         findViewById(R.id.btnReadKvkk).setOnClickListener(v -> showKvkk());
@@ -73,7 +73,7 @@ public class ParentRequestActivity extends AppCompatActivity {
             show("Başvuru için KVKK Aydınlatma Metni'ni okuyup onaylamanız gerekir.");
             return;
         }
-        String school = SessionHelper.sanitizeSchool(text(etSchool));
+        String school = schoolPicker.selectedId();
         String name = text(etName);
         String phone = text(etPhone);
         String email = text(etEmail);

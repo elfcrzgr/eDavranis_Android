@@ -19,7 +19,8 @@ public class ParentLoginActivity extends AppCompatActivity {
     private static final String DEMO_PARENT_EMAIL = SessionHelper.DEMO_PARENT_EMAIL;
 
     private FirebaseAuth mAuth;
-    private TextInputEditText etEmail, etPassword, etSchoolCode;
+    private TextInputEditText etEmail, etPassword;
+    private SchoolPicker schoolPicker;
     private Button btnSubmit, btnToggleMode, btnDemoParent;
     private TextView tvForgotPassword;
     private boolean isLoading = false;
@@ -34,16 +35,12 @@ public class ParentLoginActivity extends AppCompatActivity {
         mAuth = FirebaseAuth.getInstance();
         etEmail = findViewById(R.id.etParentEmail);
         etPassword = findViewById(R.id.etParentPassword);
-        etSchoolCode = findViewById(R.id.etParentSchoolCode);
         tvForgotPassword = findViewById(R.id.tvForgotPassword);
         btnSubmit = findViewById(R.id.btnParentSubmit);
         btnToggleMode = findViewById(R.id.btnParentToggleMode);
         btnDemoParent = findViewById(R.id.btnDemoParent);
 
-        String savedSchool = SessionHelper.schoolId(this);
-        if (!savedSchool.isEmpty()) {
-            etSchoolCode.setText(savedSchool);
-        }
+        schoolPicker = new SchoolPicker(findViewById(R.id.schoolPicker), SessionHelper.schoolId(this), false);
 
         AuthBack.install(this, this::goBack);
 
@@ -54,7 +51,7 @@ public class ParentLoginActivity extends AppCompatActivity {
         btnDemoParent.setOnClickListener(v -> {
             etEmail.setText(DEMO_PARENT_EMAIL);
             etPassword.setText("123456");
-            etSchoolCode.setText("demo-okul");
+            schoolPicker.selectId("demo-okul");
             submit();
         });
 
@@ -80,10 +77,10 @@ public class ParentLoginActivity extends AppCompatActivity {
     private void submit() {
         String email = textOf(etEmail);
         String password = textOf(etPassword);
-        String school = SessionHelper.sanitizeSchool(textOf(etSchoolCode));
+        String school = schoolPicker.selectedId();
 
         if (email.isEmpty() || password.isEmpty() || school.isEmpty()) {
-            show("Lütfen tüm alanları doldurun.");
+            show(school.isEmpty() ? "Lütfen bir okul seçin." : "Lütfen tüm alanları doldurun.");
             return;
         }
 

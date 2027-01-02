@@ -79,25 +79,11 @@
                 android:textColorHint="#5F6368" />
         </com.google.android.material.textfield.TextInputLayout>
 
-        <com.google.android.material.textfield.TextInputLayout
+        <include
+            layout="@layout/include_school_picker"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:hint="Okul Kodu"
-            style="@style/LoginOutlinedBox"
-            app:boxCornerRadiusBottomEnd="12dp"
-            app:boxCornerRadiusBottomStart="12dp"
-            app:boxCornerRadiusTopEnd="12dp"
-            app:boxCornerRadiusTopStart="12dp">
-
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/etParentSchoolCode"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:inputType="text"
-                android:textColor="#202124"
-                android:textColorHint="#5F6368" />
-        </com.google.android.material.textfield.TextInputLayout>
+            android:layout_marginTop="16dp" />
 
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/tilInviteCode"

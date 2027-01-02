@@ -1,8 +1,14 @@
 Veli başvuru sistemi için Firestore kurallarını güncelleyin.
 
 Firebase Console > Firestore Database > Rules bölümünü açın.
-Mevcut kurallarınızı silmeyin. Aşağıdaki iki bloğu Schools eşleşmesinin içine ekleyin.
+Mevcut kurallarınızı silmeyin. Aşağıdaki blokları ekleyin.
 Tam örnek: firebase/firestore.rules
+
+0) Veli giriş yapmadan okul adlarını listeleyebilsin. Bu izin yalnızca Schools belgesinin kendisinedir. Students, Teachers, Behaviors, Parents ve ParentRequests alt koleksiyonları bu kuralla açılmaz.
+
+match /Schools/{schoolID} {
+  allow read: if true;
+}
 
 1) Veli kendi başvurusunu oluşturup okuyabilsin. Yönetici (bilisim@bilisim.com) tüm başvuruları okuyup onaylayabilsin veya reddedebilsin.
 

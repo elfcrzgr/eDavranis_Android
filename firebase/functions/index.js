@@ -1,4 +1,4 @@
-const {onDocumentCreated} = require("firebase-functions/v2/firestore");
+const {onDocumentCreated, onDocumentUpdated} = require("firebase-functions/v2/firestore");
 const {initializeApp} = require("firebase-admin/app");
 const {getFirestore, FieldValue} = require("firebase-admin/firestore");
 const {getMessaging} = require("firebase-admin/messaging");
@@ -99,5 +99,96 @@ exports.notifyParentsOnBehavior = onDocumentCreated(
         await Promise.all(cleanups);
         logger.info(`Geçersiz bildirim adresi silindi: ${cleanups.length}`);
       }
+    },
+);
+
+async function parentsForStudent(db, schoolId, studentNo) {
+  const parentDocs = new Map();
+  const lookups = [String(studentNo)];
+  if (/^\d+$/.test(String(studentNo))) lookups.push(Number(studentNo));
+  for (const lookup of lookups) {
+    const snap = await db.collection("Schools").doc(schoolId)
+        .collection("Parents")
+        .where("studentNos", "array-contains", lookup)
+        .get();
+    snap.forEach((parentDoc) => parentDocs.set(parentDoc.id, parentDoc));
+  }
+  return parentDocs;
+}
+
+async function sendToParents(parentDocs, body, data) {
+  const tokenOwners = new Map();
+  parentDocs.forEach((parentDoc) => {
+    for (const token of parentTokens(parentDoc.data() || {})) {
+      if (!tokenOwners.has(token)) tokenOwners.set(token, []);
+      tokenOwners.get(token).push(parentDoc);
+    }
+  });
+  const uniqueTokens = [...tokenOwners.keys()];
+  if (uniqueTokens.length === 0) {
+    logger.info(`Bildirim adresi yok: ${body}`);
+    return;
+  }
+  const result = await getMessaging().sendEachForMulticast({
+    tokens: uniqueTokens,
+    notification: {title: "E-Davranış", body},
+    data,
+    android: {priority: "high"},
+    apns: {payload: {aps: {sound: "default"}}},
+  });
+  logger.info(`Bildirim: ${result.successCount} gitti, ${result.failureCount} başarısız. ${body}`);
+
+  const cleanups = [];
+  result.responses.forEach((response, index) => {
+    if (response.success) return;
+    const code = response.error && response.error.code;
+    const token = uniqueTokens[index];
+    if (!INVALID_TOKEN_CODES.has(code)) return;
+    (tokenOwners.get(token) || []).forEach((parentDoc) => {
+      const parent = parentDoc.data() || {};
+      const update = {fcmTokens: FieldValue.arrayRemove(token)};
+      if (parent.fcmToken === token) update.fcmToken = FieldValue.delete();
+      cleanups.push(parentDoc.ref.update(update));
+    });
+  });
+  if (cleanups.length > 0) await Promise.all(cleanups);
+}
+
+exports.notifyOnParentRequestApproved = onDocumentUpdated(
+    "Schools/{schoolId}/ParentRequests/{requestId}",
+    async (event) => {
+      const before = event.data && event.data.before && event.data.before.data();
+      const after = event.data && event.data.after && event.data.after.data();
+      if (!before || !after) return;
+      if (before.status !== "pending" || after.status !== "approved") return;
+
+      const schoolId = event.params.schoolId;
+      const parentUid = after.parentUid ? String(after.parentUid) : "";
+      const studentNo = after.studentNo ? String(after.studentNo).trim() : "";
+      if (!schoolId || !parentUid || !studentNo) return;
+
+      const db = getFirestore();
+      const approvedParent = await db.collection("Schools").doc(schoolId)
+          .collection("Parents").doc(parentUid).get();
+      if (approvedParent.exists) {
+        const approvedDocs = new Map();
+        approvedDocs.set(approvedParent.id, approvedParent);
+        await sendToParents(
+            approvedDocs,
+            "Veli başvurunuz onaylandı. Uygulamayı açarak öğrencinizin davranış kayıtlarını görebilirsiniz.",
+            {schoolId, studentNo, type: "parent_request_approved"},
+        );
+      } else {
+        logger.info(`Onaylanan veli belgesi yok: ${schoolId} / ${parentUid}`);
+      }
+
+      const linked = await parentsForStudent(db, schoolId, studentNo);
+      linked.delete(parentUid);
+      if (linked.size === 0) return;
+      await sendToParents(
+          linked,
+          `Güvenlik bildirimi: ${studentNo} numaralı öğrencinize yeni bir veli hesabı bağlandı. Bilginiz dışındaysa okul yönetimiyle iletişime geçin.`,
+          {schoolId, studentNo, type: "parent_link_security"},
+      );
     },
 );

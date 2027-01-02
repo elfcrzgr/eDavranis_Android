@@ -77,6 +77,18 @@
                             android:textStyle="bold"
                             android:padding="2dp"/>
                     </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvParentRequests"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:padding="2dp"
+                        android:text="Veli Başvuruları"
+                        android:textColor="#1A73E8"
+                        android:textSize="11sp"
+                        android:textStyle="bold"
+                        android:visibility="gone"/>
                 </LinearLayout>
             </RelativeLayout>
         </androidx.appcompat.widget.Toolbar>

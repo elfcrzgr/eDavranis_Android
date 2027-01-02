@@ -2,7 +2,6 @@ package com.elfcrzgr.e_davranis;
 
 import android.content.Intent;
 import android.os.Bundle;
-import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.TextView;
@@ -11,10 +10,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.textfield.TextInputEditText;
-import com.google.android.material.textfield.TextInputLayout;
 import com.google.firebase.auth.FirebaseAuth;
-import com.google.firebase.auth.FirebaseAuthUserCollisionException;
-import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.Source;
 
@@ -23,11 +19,9 @@ public class ParentLoginActivity extends AppCompatActivity {
     private static final String DEMO_PARENT_EMAIL = SessionHelper.DEMO_PARENT_EMAIL;
 
     private FirebaseAuth mAuth;
-    private TextInputEditText etEmail, etPassword, etSchoolCode, etInviteCode;
-    private TextInputLayout tilInviteCode;
-    private TextView tvSubtitle, tvForgotPassword;
+    private TextInputEditText etEmail, etPassword, etSchoolCode;
     private Button btnSubmit, btnToggleMode, btnDemoParent;
-    private boolean isNew = false;
+    private TextView tvForgotPassword;
     private boolean isLoading = false;
 
     @Override
@@ -41,9 +35,6 @@ public class ParentLoginActivity extends AppCompatActivity {
         etEmail = findViewById(R.id.etParentEmail);
         etPassword = findViewById(R.id.etParentPassword);
         etSchoolCode = findViewById(R.id.etParentSchoolCode);
-        etInviteCode = findViewById(R.id.etInviteCode);
-        tilInviteCode = findViewById(R.id.tilInviteCode);
-        tvSubtitle = findViewById(R.id.tvParentSubtitle);
         tvForgotPassword = findViewById(R.id.tvForgotPassword);
         btnSubmit = findViewById(R.id.btnParentSubmit);
         btnToggleMode = findViewById(R.id.btnParentToggleMode);
@@ -57,17 +48,13 @@ public class ParentLoginActivity extends AppCompatActivity {
         AuthBack.install(this, this::goBack);
 
         btnSubmit.setOnClickListener(v -> submit());
-        btnToggleMode.setOnClickListener(v -> {
-            isNew = !isNew;
-            updateModeUi();
-        });
+        btnToggleMode.setOnClickListener(v ->
+                startActivity(new Intent(this, ParentRequestActivity.class)));
         tvForgotPassword.setOnClickListener(v -> resetPassword());
         btnDemoParent.setOnClickListener(v -> {
             etEmail.setText(DEMO_PARENT_EMAIL);
             etPassword.setText("123456");
             etSchoolCode.setText("demo-okul");
-            isNew = false;
-            updateModeUi();
             submit();
         });
 
@@ -75,22 +62,15 @@ public class ParentLoginActivity extends AppCompatActivity {
     }
 
     private void goBack() {
-        if (isNew) {
-            isNew = false;
-            updateModeUi();
-            return;
-        }
         AuthBack.returnToRoot(this);
     }
 
     private void updateModeUi() {
-        tvSubtitle.setText(isNew ? "Veli hesabı oluşturun" : "Öğrencinizin davranışlarını takip edin");
-        tilInviteCode.setVisibility(isNew ? View.VISIBLE : View.GONE);
-        btnSubmit.setText(isLoading ? "BEKLEYİN..." : (isNew ? "HESAP OLUŞTUR" : "GİRİŞ YAP"));
-        btnToggleMode.setText(isNew ? "Hesabım var, giriş yap" : "İlk kez giriyorum (davet kodum var)");
-        tvForgotPassword.setVisibility(isNew ? View.GONE : View.VISIBLE);
+        btnSubmit.setText(isLoading ? "BEKLEYİN..." : "GİRİŞ YAP");
+        btnToggleMode.setText("Veli Kayıt Başvurusu");
         btnSubmit.setEnabled(!isLoading);
         btnDemoParent.setEnabled(!isLoading);
+        btnToggleMode.setEnabled(!isLoading);
     }
 
     private String textOf(TextInputEditText field) {
@@ -101,9 +81,8 @@ public class ParentLoginActivity extends AppCompatActivity {
         String email = textOf(etEmail);
         String password = textOf(etPassword);
         String school = SessionHelper.sanitizeSchool(textOf(etSchoolCode));
-        String code = textOf(etInviteCode);
 
-        if (email.isEmpty() || password.isEmpty() || school.isEmpty() || (isNew && code.isEmpty())) {
+        if (email.isEmpty() || password.isEmpty() || school.isEmpty()) {
             show("Lütfen tüm alanları doldurun.");
             return;
         }
@@ -111,50 +90,7 @@ public class ParentLoginActivity extends AppCompatActivity {
         isLoading = true;
         updateModeUi();
         SessionHelper.setRole(this, SessionHelper.ROLE_PARENT);
-
-        if (isNew) register(email, password, school, code);
-        else signIn(email, password, school);
-    }
-
-    private void register(String email, String password, String school, String code) {
-        mAuth.createUserWithEmailAndPassword(email, password).addOnCompleteListener(task -> {
-            if (task.isSuccessful() && task.getResult() != null && task.getResult().getUser() != null) {
-                link(task.getResult().getUser(), school, code);
-                return;
-            }
-            Exception error = task.getException();
-            if (error instanceof FirebaseAuthUserCollisionException) {
-                mAuth.signInWithEmailAndPassword(email, password).addOnCompleteListener(signInTask -> {
-                    if (!signInTask.isSuccessful() || signInTask.getResult() == null) {
-                        show("Bu e-posta kayıtlı, şifre hatalı.");
-                        return;
-                    }
-                    link(null, school, code);
-                });
-            } else {
-                show("Hesap oluşturulamadı. E-postayı kontrol edin; şifre en az 6 karakter olmalı.");
-            }
-        });
-    }
-
-    private void link(FirebaseUser newUser, String school, String code) {
-        ParentAccount.redeem(school, code, error -> {
-            if (error != null) {
-                if (newUser != null) {
-                    newUser.delete().addOnCompleteListener(ignored -> show(error));
-                } else {
-                    FirebaseUser signedIn = mAuth.getCurrentUser();
-                    ParentPush.removeDeviceToken(this, school,
-                            signedIn != null ? signedIn.getUid() : null,
-                            () -> {
-                                mAuth.signOut();
-                                show(error);
-                            });
-                }
-                return;
-            }
-            finishLogin(school, textOf(etEmail));
-        });
+        signIn(email, password, school);
     }
 
     private void signIn(String email, String password, String school) {
@@ -165,21 +101,31 @@ public class ParentLoginActivity extends AppCompatActivity {
                 return;
             }
             String uid = task.getResult().getUser().getUid();
-            FirebaseFirestore.getInstance()
-                    .collection("Schools").document(school)
+            FirebaseFirestore db = FirebaseFirestore.getInstance();
+            db.collection("Schools").document(school)
                     .collection("Parents").document(uid)
                     .get(Source.SERVER)
                     .addOnCompleteListener(docTask -> {
-                        if (!docTask.isSuccessful()
-                                || docTask.getResult() == null
-                                || !docTask.getResult().exists()) {
-                            ParentPush.removeDeviceToken(this, school, uid, () -> {
-                                mAuth.signOut();
-                                show(failText);
-                            });
+                        if (docTask.isSuccessful() && docTask.getResult() != null && docTask.getResult().exists()) {
+                            finishLogin(school, email);
                             return;
                         }
-                        finishLogin(school, email);
+                        db.collection("Schools").document(school)
+                                .collection("ParentRequests")
+                                .whereEqualTo("parentUid", uid)
+                                .get(Source.SERVER)
+                                .addOnCompleteListener(requestTask -> {
+                                    if (requestTask.isSuccessful()
+                                            && requestTask.getResult() != null
+                                            && !requestTask.getResult().isEmpty()) {
+                                        finishLogin(school, email);
+                                        return;
+                                    }
+                                    ParentPush.removeDeviceToken(this, school, uid, () -> {
+                                        mAuth.signOut();
+                                        show(failText);
+                                    });
+                                });
                     });
         });
     }

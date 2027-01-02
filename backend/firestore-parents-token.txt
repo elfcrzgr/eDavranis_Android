@@ -1,17 +1,47 @@
-Veli telefonu bildirim adresini kaydedemiyorsa Firestore kuralları yeni alanları reddediyor olabilir.
+Veli başvuru sistemi için Firestore kurallarını güncelleyin.
 
 Firebase Console > Firestore Database > Rules bölümünü açın.
-Parents belgesine yazmaya izin veren kurala şu alanları ekleyin:
-fcmToken, fcmTokens, platform
+Mevcut kurallarınızı silmeyin. Aşağıdaki iki bloğu Schools eşleşmesinin içine ekleyin.
+Tam örnek: firebase/firestore.rules
 
-Örnek:
-match /Schools/{schoolId}/Parents/{parentId} {
-  allow read: if request.auth != null && request.auth.uid == parentId;
-  allow create, update: if request.auth != null
-    && request.auth.uid == parentId
-    && request.resource.data.diff(resource.data).affectedKeys()
-      .hasOnly(['email', 'studentNos', 'lastCode', 'fcmToken', 'fcmTokens', 'platform']);
+1) Veli kendi başvurusunu oluşturup okuyabilsin. Yönetici (bilisim@bilisim.com) tüm başvuruları okuyup onaylayabilsin veya reddedebilsin.
+
+match /Schools/{schoolId}/ParentRequests/{requestId} {
+  allow read: if request.auth != null && (
+    request.auth.token.email == "bilisim@bilisim.com"
+    || resource.data.parentUid == request.auth.uid
+  );
+  allow create: if request.auth != null
+    && request.resource.data.parentUid == request.auth.uid
+    && requestId == request.auth.uid + "_" + request.resource.data.studentNo
+    && request.resource.data.status == "pending"
+    && request.resource.data.kvkkVersion == "2027-01-v1";
+  allow update, delete: if request.auth != null
+    && request.auth.token.email == "bilisim@bilisim.com";
 }
 
-Mevcut kurallarınız farklıysa yalnızca bu üç alanı ekleyin, diğer kuralları silmeyin.
+2) Parents belgesi geriye dönük uyumlu kalsın. Veli yalnızca kendi bildirim ve iletişim alanlarını yazabilsin; studentNos alanını kendisi ekleyemesin. Yönetici onayda Parents belgesini birleştirebilsin ve veliyi öğrenciden kaldırabilsin.
+
+match /Schools/{schoolId}/Parents/{parentId} {
+  allow read: if request.auth != null && (
+    request.auth.uid == parentId
+    || request.auth.token.email == "bilisim@bilisim.com"
+  );
+  allow create: if request.auth != null && (
+    request.auth.token.email == "bilisim@bilisim.com"
+    || (request.auth.uid == parentId && !("studentNos" in request.resource.data))
+  );
+  allow update: if request.auth != null && (
+    request.auth.token.email == "bilisim@bilisim.com"
+    || (request.auth.uid == parentId
+      && request.resource.data.diff(resource.data).affectedKeys()
+        .hasOnly(["email", "fcmToken", "fcmTokens", "platform", "parentName", "parentPhone"]))
+  );
+  allow delete: if request.auth != null && request.auth.uid == parentId;
+}
+
+Eski Parents kuralınız studentNos yazmaya izin veriyorsa, veli başvuru sisteminde bu izni kaldırın. Onay yalnızca yönetici tarafından yapılmalıdır.
 Publish düğmesine basın.
+
+Cloud Functions yayını firebase klasöründen:
+firebase deploy --only functions

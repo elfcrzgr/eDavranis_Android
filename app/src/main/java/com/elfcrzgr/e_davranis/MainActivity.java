@@ -37,7 +37,7 @@ public class MainActivity extends AppCompatActivity {
     private EditText etSearchNameNo, etSearchClass;
     private ImageButton btnSortOptions;
     private int currentSortType = 4; // VARSAYILAN: 4 (En Son İşlem Görenler)
-    private TextView tvWelcome, tvLogout, tvChangePassword;
+    private TextView tvWelcome, tvLogout, tvChangePassword, tvParentRequests;
     private FirebaseFirestore db = FirebaseFirestore.getInstance();
     private String schoolID = "";
     private InterstitialAdManager interstitialAdManager;
@@ -108,6 +108,8 @@ public class MainActivity extends AppCompatActivity {
         tvWelcome = findViewById(R.id.tvWelcome);
         tvLogout = findViewById(R.id.tvLogout);
         tvChangePassword = findViewById(R.id.tvChangePassword);
+        tvParentRequests = findViewById(R.id.tvParentRequests);
+        setupParentRequestsEntry();
         rvStudents = findViewById(R.id.rvStudentList);
         etSearchNameNo = findViewById(R.id.etSearchNameNo);
         etSearchClass = findViewById(R.id.etSearchClass);
@@ -140,6 +142,26 @@ public class MainActivity extends AppCompatActivity {
         });
 
         checkPlayStoreUpdate();
+    }
+
+    private void setupParentRequestsEntry() {
+        if (tvParentRequests == null) return;
+        if (!SessionHelper.canCreateInviteCode()) {
+            tvParentRequests.setVisibility(View.GONE);
+            return;
+        }
+        tvParentRequests.setVisibility(View.VISIBLE);
+        tvParentRequests.setOnClickListener(v ->
+                startActivity(new Intent(this, ParentRequestsAdminActivity.class)));
+        String school = SessionHelper.schoolId(this);
+        if (school.isEmpty()) return;
+        db.collection("Schools").document(school)
+                .collection("ParentRequests")
+                .whereEqualTo("status", "pending")
+                .addSnapshotListener((snap, error) -> {
+                    int count = snap == null ? 0 : snap.size();
+                    tvParentRequests.setText(count > 0 ? "Veli Başvuruları (" + count + ")" : "Veli Başvuruları");
+                });
     }
 
     // YENİ METOD: Play Store In-App Update API Kullanımı

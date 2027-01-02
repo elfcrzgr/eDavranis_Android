@@ -5,7 +5,6 @@ import android.os.Bundle;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
-import android.widget.EditText;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -44,6 +43,8 @@ public class ParentActivity extends AppCompatActivity {
     private HorizontalScrollView hsvStudents;
     private LinearLayout chipRow;
     private View childContent;
+    private View pendingPanel;
+    private LinearLayout pendingList;
     private TextView tvEmptyStudents, tvEmptyHistory;
     private TextView tvName, tvNo, tvClass, tvBolum, tvPos, tvNeg;
     private ImageView ivStudentProfile;
@@ -81,7 +82,12 @@ public class ParentActivity extends AppCompatActivity {
         hsvStudents = findViewById(R.id.hsvParentStudents);
         chipRow = findViewById(R.id.llParentStudentChips);
         childContent = findViewById(R.id.parentChildContent);
+        pendingPanel = findViewById(R.id.pendingPanel);
+        pendingList = findViewById(R.id.llPendingRequests);
         tvEmptyStudents = findViewById(R.id.tvEmptyStudents);
+        findViewById(R.id.btnRefreshRequests).setOnClickListener(v -> loadPendingRequests());
+        findViewById(R.id.btnAnotherRequest).setOnClickListener(v -> openAddStudent());
+        findViewById(R.id.btnPendingLogout).setOnClickListener(v -> logout());
         tvEmptyHistory = findViewById(R.id.tvEmptyHistory);
         tvName = findViewById(R.id.tvDetailName);
         tvNo = findViewById(R.id.tvDetailNo);
@@ -110,6 +116,14 @@ public class ParentActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (studentNos.isEmpty() && pendingPanel != null && pendingPanel.getVisibility() == View.VISIBLE) {
+            loadPendingRequests();
+        }
+    }
+
+    @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         getMenuInflater().inflate(R.menu.parent_menu, menu);
         boolean demo = SessionHelper.isDemoParent();
@@ -128,7 +142,7 @@ public class ParentActivity extends AppCompatActivity {
     public boolean onOptionsItemSelected(MenuItem item) {
         int id = item.getItemId();
         if (id == R.id.action_add_child) {
-            askInviteCode();
+            openAddStudent();
             return true;
         }
         if (id == R.id.action_remove_student) {
@@ -172,13 +186,16 @@ public class ParentActivity extends AppCompatActivity {
             hsvStudents.setVisibility(View.GONE);
             chipRow.removeAllViews();
             childContent.setVisibility(View.GONE);
-            tvEmptyStudents.setVisibility(View.VISIBLE);
+            tvEmptyStudents.setVisibility(View.GONE);
+            pendingPanel.setVisibility(View.VISIBLE);
             stopChildListeners();
             stopNameListeners();
             invalidateOptionsMenu();
+            loadPendingRequests();
             return;
         }
 
+        pendingPanel.setVisibility(View.GONE);
         tvEmptyStudents.setVisibility(View.GONE);
         childContent.setVisibility(View.VISIBLE);
         hsvStudents.setVisibility(studentNos.size() > 1 ? View.VISIBLE : View.GONE);
@@ -329,22 +346,49 @@ public class ParentActivity extends AppCompatActivity {
                 });
     }
 
-    private void askInviteCode() {
-        EditText input = new EditText(this);
-        input.setHint("Kod");
-        int pad = (int) (20 * getResources().getDisplayMetrics().density);
-        input.setPadding(pad, pad, pad, pad);
-        new AlertDialog.Builder(this)
-                .setTitle("Davet kodu")
-                .setView(input)
-                .setPositiveButton("Ekle", (d, w) -> {
-                    String code = input.getText() == null ? "" : input.getText().toString();
-                    ParentAccount.redeem(schoolID, code, error -> {
-                        if (error != null) showMessage(error);
-                    });
-                })
-                .setNegativeButton("İptal", null)
-                .show();
+    private void openAddStudent() {
+        Intent intent = new Intent(this, ParentRequestActivity.class);
+        intent.putExtra(ParentRequestActivity.EXTRA_ADD_STUDENT, true);
+        startActivity(intent);
+    }
+
+    private void loadPendingRequests() {
+        if (pendingList == null) return;
+        ParentRequests.loadMine(schoolID, (docs, error) -> {
+            pendingList.removeAllViews();
+            if (error != null) {
+                pendingList.addView(pendingLine(error));
+                return;
+            }
+            if (docs.isEmpty()) {
+                pendingList.addView(pendingLine("Henüz başvuru bulunamadı."));
+                return;
+            }
+            for (com.google.firebase.firestore.DocumentSnapshot doc : docs) {
+                String status = ParentRequests.statusLabel(doc.getString("status"));
+                String reason = doc.getString("rejectReason");
+                String text = value(doc, "studentName") + " · " + value(doc, "studentClass")
+                        + " · No: " + value(doc, "studentNo") + "\n" + status;
+                if ("rejected".equals(doc.getString("status")) && reason != null && !reason.isEmpty()) {
+                    text += "\n" + reason;
+                }
+                pendingList.addView(pendingLine(text));
+            }
+        });
+    }
+
+    private TextView pendingLine(String text) {
+        TextView view = new TextView(this);
+        view.setText(text);
+        view.setTextColor(0xFF202124);
+        view.setTextSize(15);
+        view.setPadding(0, 12, 0, 12);
+        return view;
+    }
+
+    private String value(com.google.firebase.firestore.DocumentSnapshot doc, String key) {
+        String text = doc.getString(key);
+        return text == null ? "" : text;
     }
 
     private void confirmRemoveStudent() {
@@ -355,7 +399,7 @@ public class ParentActivity extends AppCompatActivity {
         String studentNo = selectedStudentNo;
         new AlertDialog.Builder(this)
                 .setTitle(name + " hesabınızdan kaldırılsın mı?")
-                .setMessage("Öğrencinin bilgileri ve bildirimleri bu hesapta artık görünmeyecek. Tekrar eklemek için yeni bir davet kodu gerekir.")
+                .setMessage("Öğrencinin bilgileri ve bildirimleri bu hesapta artık görünmeyecek. Tekrar eklemek için yeni bir başvuru gerekir.")
                 .setPositiveButton("Kaldır", (d, w) -> ParentAccount.removeStudent(schoolID, studentNo, error -> {
                     if (error != null) {
                         showMessage(error);

@@ -40,6 +40,63 @@
             android:paddingEnd="10dp" />
     </HorizontalScrollView>
 
+    <ScrollView
+        android:id="@+id/pendingPanel"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="20dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Başvurunuz onay bekliyor"
+                android:textColor="#202124"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="Okul yönetimi onaylayana kadar öğrenci bilgileri gösterilmez."
+                android:textColor="#5F6368"
+                android:textSize="14sp" />
+
+            <LinearLayout
+                android:id="@+id/llPendingRequests"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="vertical" />
+
+            <Button
+                android:id="@+id/btnRefreshRequests"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="Yenile" />
+
+            <Button
+                android:id="@+id/btnAnotherRequest"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Başka öğrenci başvurusu" />
+
+            <Button
+                android:id="@+id/btnPendingLogout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Çıkış yap" />
+        </LinearLayout>
+    </ScrollView>
+
     <TextView
         android:id="@+id/tvEmptyStudents"
         android:layout_width="match_parent"

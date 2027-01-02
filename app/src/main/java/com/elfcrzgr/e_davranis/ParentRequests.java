@@ -1,0 +1,242 @@
+package com.elfcrzgr.e_davranis;
+
+import com.google.firebase.Timestamp;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.FieldValue;
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.QuerySnapshot;
+import com.google.firebase.firestore.SetOptions;
+import com.google.firebase.firestore.WriteBatch;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+final class ParentRequests {
+    static final String MAX_PARENTS =
+            "Bu öğrenciye en fazla 2 veli bağlanabilir. Yeni veli eklemek için önce mevcut bir veliyi kaldırın.";
+
+    interface Done {
+        void onDone(String error);
+    }
+
+    interface ListDone {
+        void onDone(List<DocumentSnapshot> docs, String error);
+    }
+
+    private ParentRequests() {}
+
+    static String cleanStudentNo(String studentNo) {
+        return studentNo == null ? "" : studentNo.trim();
+    }
+
+    static void submit(String schoolId, String parentName, String parentPhone,
+                       String studentName, String studentClass, String studentNo, Done done) {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        String no = cleanStudentNo(studentNo);
+        if (user == null || schoolId == null || schoolId.isEmpty() || no.isEmpty()) {
+            done.onDone("Başvuru gönderilemedi.");
+            return;
+        }
+        Map<String, Object> data = new HashMap<>();
+        data.put("parentUid", user.getUid());
+        data.put("parentEmail", user.getEmail() != null ? user.getEmail() : "");
+        data.put("parentName", parentName);
+        data.put("parentPhone", parentPhone);
+        data.put("studentNo", no);
+        data.put("studentName", studentName);
+        data.put("studentClass", studentClass);
+        data.put("status", "pending");
+        data.put("kvkkVersion", KvkkText.VERSION);
+        data.put("kvkkReadAt", FieldValue.serverTimestamp());
+        data.put("createdAt", FieldValue.serverTimestamp());
+        data.put("reviewedAt", null);
+        data.put("reviewedBy", null);
+        data.put("rejectReason", null);
+
+        FirebaseFirestore.getInstance()
+                .collection("Schools").document(schoolId)
+                .collection("ParentRequests").document(user.getUid() + "_" + no)
+                .set(data)
+                .addOnCompleteListener(task -> done.onDone(task.isSuccessful() ? null : message(task.getException())));
+    }
+
+    static void loadMine(String schoolId, ListDone done) {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user == null) {
+            done.onDone(new ArrayList<>(), "Oturum bulunamadı.");
+            return;
+        }
+        FirebaseFirestore.getInstance()
+                .collection("Schools").document(schoolId)
+                .collection("ParentRequests")
+                .whereEqualTo("parentUid", user.getUid())
+                .get()
+                .addOnCompleteListener(task -> {
+                    if (!task.isSuccessful() || task.getResult() == null) {
+                        done.onDone(new ArrayList<>(), message(task.getException()));
+                        return;
+                    }
+                    done.onDone(task.getResult().getDocuments(), null);
+                });
+    }
+
+    static void loadPending(String schoolId, ListDone done) {
+        FirebaseFirestore.getInstance()
+                .collection("Schools").document(schoolId)
+                .collection("ParentRequests")
+                .whereEqualTo("status", "pending")
+                .get()
+                .addOnCompleteListener(task -> {
+                    if (!task.isSuccessful() || task.getResult() == null) {
+                        done.onDone(new ArrayList<>(), message(task.getException()));
+                        return;
+                    }
+                    done.onDone(task.getResult().getDocuments(), null);
+                });
+    }
+
+    static void approve(String schoolId, DocumentSnapshot request, Done done) {
+        FirebaseUser admin = FirebaseAuth.getInstance().getCurrentUser();
+        if (admin == null || admin.getEmail() == null || request == null) {
+            done.onDone("Onaylanamadı.");
+            return;
+        }
+        String parentUid = request.getString("parentUid");
+        String studentNo = cleanStudentNo(request.getString("studentNo"));
+        if (parentUid == null || studentNo.isEmpty()) {
+            done.onDone("Başvuru eksik.");
+            return;
+        }
+        findLinkedParents(schoolId, studentNo, (docs, error) -> {
+            if (error != null) {
+                done.onDone(error);
+                return;
+            }
+            int others = 0;
+            for (DocumentSnapshot doc : docs) {
+                if (!parentUid.equals(doc.getId())) others++;
+            }
+            if (others >= 2) {
+                done.onDone(MAX_PARENTS);
+                return;
+            }
+            String adminEmail = admin.getEmail();
+            WriteBatch batch = FirebaseFirestore.getInstance().batch();
+            batch.update(request.getReference(),
+                    "status", "approved",
+                    "reviewedBy", adminEmail,
+                    "reviewedAt", FieldValue.serverTimestamp(),
+                    "rejectReason", null);
+
+            Map<String, Object> parent = new HashMap<>();
+            parent.put("email", request.getString("parentEmail"));
+            parent.put("studentNos", FieldValue.arrayUnion(studentNo));
+            parent.put("parentName", request.getString("parentName"));
+            parent.put("parentPhone", request.getString("parentPhone"));
+            parent.put("kvkkVersion", request.getString("kvkkVersion"));
+            parent.put("kvkkReadAt", request.get("kvkkReadAt"));
+            parent.put("approvedBy", adminEmail);
+            parent.put("approvedAt", FieldValue.serverTimestamp());
+            Map<String, Object> link = new HashMap<>();
+            link.put("approvedBy", adminEmail);
+            link.put("approvedAt", FieldValue.serverTimestamp());
+            link.put("requestId", request.getId());
+            parent.put("studentLinks", java.util.Collections.singletonMap(studentNo, link));
+            batch.set(FirebaseFirestore.getInstance()
+                    .collection("Schools").document(schoolId)
+                    .collection("Parents").document(parentUid), parent, SetOptions.merge());
+            batch.commit().addOnCompleteListener(task ->
+                    done.onDone(task.isSuccessful() ? null : message(task.getException())));
+        });
+    }
+
+    static void reject(String schoolId, DocumentSnapshot request, String reason, Done done) {
+        FirebaseUser admin = FirebaseAuth.getInstance().getCurrentUser();
+        if (admin == null || admin.getEmail() == null || request == null) {
+            done.onDone("Reddedilemedi.");
+            return;
+        }
+        request.getReference().update(
+                "status", "rejected",
+                "reviewedBy", admin.getEmail(),
+                "reviewedAt", FieldValue.serverTimestamp(),
+                "rejectReason", reason == null || reason.trim().isEmpty() ? null : reason.trim()
+        ).addOnCompleteListener(task -> done.onDone(task.isSuccessful() ? null : message(task.getException())));
+    }
+
+    static void loadLinkedParents(String schoolId, String studentNo, ListDone done) {
+        findLinkedParents(schoolId, cleanStudentNo(studentNo), done);
+    }
+
+    static void unlink(String schoolId, String parentUid, String studentNo, Done done) {
+        String no = cleanStudentNo(studentNo);
+        List<Object> values = new ArrayList<>();
+        values.add(no);
+        if (no.matches("\\d+")) {
+            try {
+                long number = Long.parseLong(no);
+                values.add(number);
+                if (number >= Integer.MIN_VALUE && number <= Integer.MAX_VALUE) values.add((int) number);
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        FirebaseFirestore.getInstance()
+                .collection("Schools").document(schoolId)
+                .collection("Parents").document(parentUid)
+                .update("studentNos", FieldValue.arrayRemove(values.toArray()))
+                .addOnCompleteListener(task -> done.onDone(task.isSuccessful() ? null : message(task.getException())));
+    }
+
+    static String statusLabel(String status) {
+        if ("approved".equals(status)) return "Onaylandı";
+        if ("rejected".equals(status)) return "Reddedildi";
+        return "Onay bekliyor";
+    }
+
+    static String dateLabel(DocumentSnapshot doc) {
+        Timestamp created = doc.getTimestamp("createdAt");
+        if (created == null) return "";
+        return android.text.format.DateFormat.format("dd.MM.yyyy HH:mm", created.toDate()).toString();
+    }
+
+    private static void findLinkedParents(String schoolId, String studentNo, ListDone done) {
+        FirebaseFirestore db = FirebaseFirestore.getInstance();
+        List<Object> lookups = new ArrayList<>();
+        lookups.add(studentNo);
+        if (studentNo.matches("\\d+")) {
+            try {
+                lookups.add(Long.parseLong(studentNo));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        Map<String, DocumentSnapshot> found = new HashMap<>();
+        final int[] left = {lookups.size()};
+        final String[] error = {null};
+        for (Object lookup : lookups) {
+            db.collection("Schools").document(schoolId)
+                    .collection("Parents")
+                    .whereArrayContains("studentNos", lookup)
+                    .get()
+                    .addOnCompleteListener(task -> {
+                        if (!task.isSuccessful() || task.getResult() == null) {
+                            error[0] = message(task.getException());
+                        } else {
+                            QuerySnapshot snap = task.getResult();
+                            for (DocumentSnapshot doc : snap.getDocuments()) found.put(doc.getId(), doc);
+                        }
+                        left[0]--;
+                        if (left[0] == 0) {
+                            done.onDone(new ArrayList<>(found.values()), error[0]);
+                        }
+                    });
+        }
+    }
+
+    private static String message(Exception error) {
+        return error != null && error.getMessage() != null ? error.getMessage() : "İşlem tamamlanamadı.";
+    }
+}

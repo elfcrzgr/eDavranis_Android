@@ -1,12 +1,8 @@
 package com.elfcrzgr.e_davranis;
 
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.LayoutInflater;
-import android.view.Menu;
-import android.view.MenuItem;
 import android.view.View;
 import android.widget.*;
 import androidx.appcompat.app.AlertDialog;
@@ -18,10 +14,8 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.bumptech.glide.Glide;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.card.MaterialCardView;
-import com.google.firebase.Timestamp;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.*;
-import java.security.SecureRandom;
 import java.util.*;
 
 public class StudentDetailActivity extends AppCompatActivity implements HistoryAdapter.OnActionCallback {
@@ -64,6 +58,7 @@ public class StudentDetailActivity extends AppCompatActivity implements HistoryA
         ivStudentProfile = findViewById(R.id.ivStudentProfile);
 
         studentNoStr = getIntent().getStringExtra("STUDENT_NO");
+        if (studentNoStr == null) studentNoStr = "";
         studentGender = getIntent().getStringExtra("STUDENT_GENDER"); // <-- INTENT'TEN ALINDI
         if (studentGender == null) studentGender = "E";
 
@@ -91,92 +86,75 @@ public class StudentDetailActivity extends AppCompatActivity implements HistoryA
 
         observeStudentStats();
         fetchRealtimeHistory();
+        loadLinkedParents();
 
         findViewById(R.id.btnInputInfo).setOnClickListener(v -> openSheet(null));
     }
 
-    @Override
-    public boolean onCreateOptionsMenu(Menu menu) {
-        if (!SessionHelper.canCreateInviteCode()) return true;
-        getMenuInflater().inflate(R.menu.student_detail_menu, menu);
-        return true;
+    private void loadLinkedParents() {
+        LinearLayout box = findViewById(R.id.llAdminParents);
+        if (box == null || !SessionHelper.canCreateInviteCode()) return;
+        box.setVisibility(View.VISIBLE);
+        ParentRequests.loadLinkedParents(schoolID, studentNoStr, (docs, error) -> {
+            box.removeAllViews();
+            TextView title = new TextView(this);
+            title.setText("Bağlı veliler");
+            title.setTextColor(0xFF202124);
+            title.setTextSize(16);
+            title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
+            box.addView(title);
+            if (error != null) {
+                TextView err = new TextView(this);
+                err.setText(error);
+                box.addView(err);
+                return;
+            }
+            if (docs.isEmpty()) {
+                TextView empty = new TextView(this);
+                empty.setText("Bu öğrenciye bağlı veli yok.");
+                empty.setTextColor(0xFF5F6368);
+                box.addView(empty);
+                return;
+            }
+            for (DocumentSnapshot doc : docs) {
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.VERTICAL);
+                row.setPadding(0, 12, 0, 8);
+                TextView info = new TextView(this);
+                String approvedBy = doc.getString("approvedBy");
+                com.google.firebase.Timestamp approvedAt = doc.getTimestamp("approvedAt");
+                String when = approvedAt == null ? "" : android.text.format.DateFormat.format("dd.MM.yyyy HH:mm", approvedAt.toDate()).toString();
+                info.setText(text(doc, "parentName") + "\n" + text(doc, "parentPhone") + "\n"
+                        + text(doc, "email") + "\nOnaylayan: " + (approvedBy == null ? "-" : approvedBy)
+                        + (when.isEmpty() ? "" : " · " + when));
+                info.setTextColor(0xFF202124);
+                Button remove = new Button(this);
+                remove.setText("Kaldır");
+                remove.setAllCaps(false);
+                String parentUid = doc.getId();
+                String parentName = text(doc, "parentName");
+                remove.setOnClickListener(v -> new AlertDialog.Builder(this)
+                        .setTitle("Veli kaldırılsın mı?")
+                        .setMessage((parentName.isEmpty() ? "Bu veli" : parentName) + " bu öğrenciden kaldırılacak.")
+                        .setPositiveButton("Kaldır", (d, w) -> ParentRequests.unlink(schoolID, parentUid, studentNoStr, unlinkError -> {
+                            if (unlinkError != null) {
+                                new AlertDialog.Builder(this).setMessage(unlinkError).setPositiveButton("Tamam", null).show();
+                            } else {
+                                loadLinkedParents();
+                            }
+                        }))
+                        .setNegativeButton("Vazgeç", null)
+                        .show());
+                row.addView(info);
+                row.addView(remove);
+                box.addView(row);
+            }
+        });
     }
 
-    @Override
-    public boolean onOptionsItemSelected(MenuItem item) {
-        if (item.getItemId() == R.id.action_invite_code) {
-            createInviteCode();
-            return true;
-        }
-        return super.onOptionsItemSelected(item);
-    }
-
-    private void createInviteCode() {
-        if (schoolID.isEmpty() || studentNoStr == null || studentNoStr.isEmpty()) return;
-        String letters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-        SecureRandom random = new SecureRandom();
-        StringBuilder code = new StringBuilder();
-        for (int i = 0; i < 8; i++) {
-            code.append(letters.charAt(random.nextInt(letters.length())));
-        }
-        Date expires = new Date(System.currentTimeMillis() + 90L * 24 * 60 * 60 * 1000);
-        Map<String, Object> data = new HashMap<>();
-        data.put("studentNo", studentNoStr);
-        data.put("expiresAt", new Timestamp(expires));
-
-        db.collection("Schools").document(schoolID)
-                .collection("InviteCodes").document(code.toString())
-                .set(data)
-                .addOnCompleteListener(task -> {
-                    String message;
-                    if (!task.isSuccessful()) {
-                        Exception error = task.getException();
-                        message = "Hata: " + (error != null && error.getLocalizedMessage() != null
-                                ? error.getLocalizedMessage() : "Davet kodu oluşturulamadı.");
-                    } else {
-                        String shareText = inviteShareText(schoolID, code.toString());
-                        copyInviteMessage(shareText);
-                        message = "Okul Kodu: " + schoolID
-                                + "\nDavet Kodu: " + code
-                                + "\n\nVeli kaydı:\n"
-                                + "1. eDavranış uygulamasını açın.\n"
-                                + "2. VELİ GİRİŞİ'ne dokunun.\n"
-                                + "3. İlk kez giriyorum (davet kodum var) seçeneğine dokunun.\n"
-                                + "4. E-posta, Şifre, Okul Kodu ve Davet Kodu alanlarını doldurun.\n"
-                                + "5. HESAP OLUŞTUR'a dokunun.\n\n"
-                                + "Kopyalandı. 90 gün geçerli, tek kullanımlık.";
-                        new AlertDialog.Builder(this)
-                                .setTitle("Davet Kodu")
-                                .setMessage(message)
-                                .setPositiveButton("Kopyala", (dialog, which) -> copyInviteMessage(shareText))
-                                .setNegativeButton("Tamam", null)
-                                .show();
-                        return;
-                    }
-                    new AlertDialog.Builder(this)
-                            .setTitle("Davet Kodu")
-                            .setMessage(message)
-                            .setPositiveButton("Tamam", null)
-                            .show();
-                });
-    }
-
-    private String inviteShareText(String schoolCode, String inviteCode) {
-        return "eDavranış veli kaydı\n\n"
-                + "Okul Kodu: " + schoolCode + "\n"
-                + "Davet Kodu: " + inviteCode + "\n\n"
-                + "Kayıt için:\n"
-                + "1. eDavranış uygulamasını açın.\n"
-                + "2. VELİ GİRİŞİ'ne dokunun.\n"
-                + "3. İlk kez giriyorum (davet kodum var) seçeneğine dokunun.\n"
-                + "4. E-posta, Şifre, Okul Kodu ve Davet Kodu alanlarını doldurun.\n"
-                + "5. HESAP OLUŞTUR'a dokunun.\n\n"
-                + "Davet kodu 90 gün geçerlidir ve bir kez kullanılır.";
-    }
-
-    private void copyInviteMessage(String text) {
-        ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-        clipboard.setPrimaryClip(ClipData.newPlainText("Veli daveti", text));
+    private String text(DocumentSnapshot doc, String key) {
+        String value = doc.getString(key);
+        return value == null ? "" : value;
     }
 
     private void observeStudentStats() {

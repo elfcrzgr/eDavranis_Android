@@ -1,0 +1,42 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isParentAdmin() {
+      return signedIn() && request.auth.token.email == "bilisim@bilisim.com";
+    }
+
+    // Bu dosya örnek kurallardır. Yayındaki kurallarınızı silmeden
+    // ParentRequests ve Parents bölümlerini mevcut kurallara ekleyin.
+
+    match /Schools/{schoolId}/ParentRequests/{requestId} {
+      allow read: if isParentAdmin()
+        || (signedIn() && resource.data.parentUid == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.parentUid == request.auth.uid
+        && requestId == request.auth.uid + "_" + request.resource.data.studentNo
+        && request.resource.data.status == "pending"
+        && request.resource.data.kvkkVersion == "2027-01-v1"
+        && request.resource.data.studentNo is string;
+      allow update: if isParentAdmin();
+      allow delete: if isParentAdmin();
+    }
+
+    match /Schools/{schoolId}/Parents/{parentId} {
+      allow read: if isParentAdmin()
+        || (signedIn() && request.auth.uid == parentId);
+      allow create: if isParentAdmin()
+        || (signedIn()
+          && request.auth.uid == parentId
+          && !("studentNos" in request.resource.data));
+      allow update: if isParentAdmin()
+        || (signedIn()
+          && request.auth.uid == parentId
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(["email", "fcmToken", "fcmTokens", "platform", "parentName", "parentPhone"]));
+      allow delete: if signedIn() && request.auth.uid == parentId;
+    }
+  }
+}

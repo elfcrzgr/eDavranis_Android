@@ -200,7 +200,54 @@ final class ParentRequests {
                 .update(
                         FieldPath.of("studentNos"), FieldValue.arrayRemove(values.toArray()),
                         FieldPath.of("studentLinks", no), FieldValue.delete())
-                .addOnCompleteListener(task -> done.onDone(task.isSuccessful() ? null : message(task.getException())));
+                .addOnCompleteListener(task -> {
+                    String unlinkError = task.isSuccessful() ? null : message(task.getException());
+                    deleteMatchingRequests(schoolId, parentUid, no, deleteError ->
+                            done.onDone(unlinkError != null ? unlinkError : deleteError));
+                });
+    }
+
+    static boolean sameStudentKey(String left, String right) {
+        String a = stripAtp(cleanStudentNo(left));
+        String b = stripAtp(cleanStudentNo(right));
+        return !a.isEmpty() && a.equalsIgnoreCase(b);
+    }
+
+    static boolean requestMatchesStudent(DocumentSnapshot request, String studentNo) {
+        if (request == null) return false;
+        if (sameStudentKey(fieldText(request, "studentNo"), studentNo)) return true;
+        return sameStudentKey(fieldText(request, "requestedStudentNo"), studentNo);
+    }
+
+    private static void deleteMatchingRequests(String schoolId, String parentUid, String studentNo, Done done) {
+        FirebaseFirestore db = FirebaseFirestore.getInstance();
+        db.collection("Schools").document(schoolId)
+                .collection("ParentRequests")
+                .whereEqualTo("parentUid", parentUid)
+                .get()
+                .addOnCompleteListener(task -> {
+                    if (!task.isSuccessful() || task.getResult() == null) {
+                        done.onDone(message(task.getException()));
+                        return;
+                    }
+                    WriteBatch batch = db.batch();
+                    int deletes = 0;
+                    for (DocumentSnapshot doc : task.getResult().getDocuments()) {
+                        boolean idMatch = doc.getId().equals(parentUid + "_" + studentNo)
+                                || doc.getId().equals(parentUid + "_" + stripAtp(studentNo))
+                                || doc.getId().equals(parentUid + "_ATP_" + stripAtp(studentNo));
+                        if (idMatch || requestMatchesStudent(doc, studentNo)) {
+                            batch.delete(doc.getReference());
+                            deletes++;
+                        }
+                    }
+                    if (deletes == 0) {
+                        done.onDone(null);
+                        return;
+                    }
+                    batch.commit().addOnCompleteListener(commit ->
+                            done.onDone(commit.isSuccessful() ? null : message(commit.getException())));
+                });
     }
 
     interface MatchDone {

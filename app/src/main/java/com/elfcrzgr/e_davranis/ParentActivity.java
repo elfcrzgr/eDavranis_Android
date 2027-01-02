@@ -5,6 +5,7 @@ import android.os.Bundle;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
+import android.widget.Button;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -45,6 +46,8 @@ public class ParentActivity extends AppCompatActivity {
     private View childContent;
     private View pendingPanel;
     private LinearLayout pendingList;
+    private TextView tvPendingTitle, tvPendingSubtitle;
+    private Button btnAnotherRequest;
     private TextView tvEmptyStudents, tvEmptyHistory;
     private TextView tvName, tvNo, tvClass, tvBolum, tvPos, tvNeg;
     private ImageView ivStudentProfile;
@@ -84,9 +87,12 @@ public class ParentActivity extends AppCompatActivity {
         childContent = findViewById(R.id.parentChildContent);
         pendingPanel = findViewById(R.id.pendingPanel);
         pendingList = findViewById(R.id.llPendingRequests);
+        tvPendingTitle = findViewById(R.id.tvPendingTitle);
+        tvPendingSubtitle = findViewById(R.id.tvPendingSubtitle);
+        btnAnotherRequest = findViewById(R.id.btnAnotherRequest);
         tvEmptyStudents = findViewById(R.id.tvEmptyStudents);
         findViewById(R.id.btnRefreshRequests).setOnClickListener(v -> loadPendingRequests());
-        findViewById(R.id.btnAnotherRequest).setOnClickListener(v -> openAddStudent());
+        btnAnotherRequest.setOnClickListener(v -> openAddStudent());
         findViewById(R.id.btnPendingLogout).setOnClickListener(v -> logout());
         tvEmptyHistory = findViewById(R.id.tvEmptyHistory);
         tvName = findViewById(R.id.tvDetailName);
@@ -360,11 +366,23 @@ public class ParentActivity extends AppCompatActivity {
                 pendingList.addView(pendingLine(error));
                 return;
             }
-            if (docs.isEmpty()) {
-                pendingList.addView(pendingLine("Henüz başvuru bulunamadı."));
+            java.util.List<com.google.firebase.firestore.DocumentSnapshot> visible = new java.util.ArrayList<>();
+            boolean hasPending = false;
+            boolean hasRejected = false;
+            for (com.google.firebase.firestore.DocumentSnapshot doc : docs) {
+                String status = doc.getString("status");
+                if ("approved".equals(status) && !linkedToRequest(doc)) continue;
+                if ("approved".equals(status)) continue;
+                visible.add(doc);
+                if ("pending".equals(status)) hasPending = true;
+                if ("rejected".equals(status)) hasRejected = true;
+            }
+            updatePendingCopy(hasPending, hasRejected);
+            if (visible.isEmpty()) {
+                pendingList.addView(pendingLine("Gösterilecek başvuru yok."));
                 return;
             }
-            for (com.google.firebase.firestore.DocumentSnapshot doc : docs) {
+            for (com.google.firebase.firestore.DocumentSnapshot doc : visible) {
                 String status = ParentRequests.statusLabel(doc.getString("status"));
                 String reason = doc.getString("rejectReason");
                 String text = value(doc, "studentName") + " · " + value(doc, "studentClass")
@@ -375,6 +393,32 @@ public class ParentActivity extends AppCompatActivity {
                 pendingList.addView(pendingLine(text));
             }
         });
+    }
+
+    private boolean linkedToRequest(com.google.firebase.firestore.DocumentSnapshot doc) {
+        String studentNo = value(doc, "studentNo");
+        if (studentNo.isEmpty()) studentNo = value(doc, "requestedStudentNo");
+        for (String linked : studentNos) {
+            if (ParentRequests.sameStudentKey(linked, studentNo)) return true;
+        }
+        return false;
+    }
+
+    private void updatePendingCopy(boolean hasPending, boolean hasRejected) {
+        if (tvPendingTitle == null || tvPendingSubtitle == null) return;
+        if (hasPending) {
+            tvPendingTitle.setText("Başvurunuz onay bekliyor");
+            tvPendingSubtitle.setText("Okul yönetimi onaylayana kadar öğrenci bilgileri gösterilmez.");
+            if (btnAnotherRequest != null) btnAnotherRequest.setText("Başka öğrenci başvurusu");
+        } else if (hasRejected) {
+            tvPendingTitle.setText("Başvurunuz onaylanmadı");
+            tvPendingSubtitle.setText("Bilgilerinizi kontrol edip yeni başvuru gönderebilirsiniz.");
+            if (btnAnotherRequest != null) btnAnotherRequest.setText("Öğrenci başvurusu yap");
+        } else {
+            tvPendingTitle.setText("Bağlı öğrenciniz yok");
+            tvPendingSubtitle.setText("Yeni bir öğrenci için başvuru gönderebilirsiniz.");
+            if (btnAnotherRequest != null) btnAnotherRequest.setText("Öğrenci başvurusu yap");
+        }
     }
 
     private TextView pendingLine(String text) {

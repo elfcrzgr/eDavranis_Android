@@ -54,18 +54,20 @@
             android:padding="20dp">
 
             <TextView
+                android:id="@+id/tvPendingTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Başvurunuz onay bekliyor"
+                android:text="Bağlı öğrenciniz yok"
                 android:textColor="#202124"
                 android:textSize="20sp"
                 android:textStyle="bold" />
 
             <TextView
+                android:id="@+id/tvPendingSubtitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="Okul yönetimi onaylayana kadar öğrenci bilgileri gösterilmez."
+                android:text="Yeni bir öğrenci için başvuru gönderebilirsiniz."
                 android:textColor="#5F6368"
                 android:textSize="14sp" />
 

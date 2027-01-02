@@ -80,7 +80,9 @@ final class SchoolPicker {
             field.setEnabled(!locked);
             box.setEnabled(!locked);
 
-            SchoolDirectory.School preferred = SchoolDirectory.find(schools, preferredId);
+            SchoolDirectory.School preferred = SchoolDirectory.isDemoSchool(preferredId, preferredId)
+                    ? null
+                    : SchoolDirectory.find(schools, preferredId);
             if (preferred != null) {
                 selectId(preferred.id);
             } else if (schools.size() == 1) {

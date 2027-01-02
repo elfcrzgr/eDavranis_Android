@@ -46,7 +46,9 @@ final class SchoolDirectory {
                         if (!isActive(doc.getString("status"))) continue;
                         String name = doc.getString("name");
                         if (name == null || name.trim().isEmpty()) name = doc.getId();
-                        schools.add(new School(doc.getId(), name.trim()));
+                        name = name.trim();
+                        if (isDemoSchool(doc.getId(), name)) continue;
+                        schools.add(new School(doc.getId(), name));
                     }
                     Collator collator = Collator.getInstance(new Locale("tr", "TR"));
                     schools.sort((a, b) -> collator.compare(a.name, b.name));
@@ -60,6 +62,15 @@ final class SchoolDirectory {
             if (school.id.equalsIgnoreCase(schoolId)) return school;
         }
         return null;
+    }
+
+    static boolean isDemoSchool(String id, String name) {
+        String cleanId = id == null ? "" : id.trim().toLowerCase(Locale.ROOT);
+        String cleanName = name == null ? "" : name.trim().toLowerCase(Locale.ROOT);
+        return cleanId.equals("demo-okul")
+                || cleanId.equals("demo")
+                || cleanId.contains("demo")
+                || cleanName.contains("demo");
     }
 
     private static boolean isActive(String status) {

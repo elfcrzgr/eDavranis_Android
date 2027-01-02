@@ -71,12 +71,8 @@ public class ParentRequestActivity extends AppCompatActivity {
     }
 
     private void showKvkk() {
-        new AlertDialog.Builder(this)
-                .setTitle("KVKK Aydınlatma Metni")
-                .setMessage(KvkkText.BODY)
-                .setPositiveButton("Okudum", (d, w) -> cbKvkk.setChecked(true))
-                .setNegativeButton("Kapat", null)
-                .show();
+        AppDialog.confirm(this, AppDialog.Tone.INFO, "KVKK Aydınlatma Metni", KvkkText.BODY,
+                "Okudum", "Kapat", () -> cbKvkk.setChecked(true));
     }
 
     private void installPhoneFormatter() {
@@ -172,11 +168,8 @@ public class ParentRequestActivity extends AppCompatActivity {
                 startActivity(intent);
                 finish();
             } else {
-                new AlertDialog.Builder(this)
-                        .setTitle("Başvurunuz onay bekliyor")
-                        .setMessage("Yeni öğrenci başvurunuz okul yönetimine iletildi.")
-                        .setPositiveButton("Tamam", (d, w) -> finish())
-                        .show();
+                AppDialog.success(this, "Başvurunuz onay bekliyor",
+                        "Yeni öğrenci başvurunuz okul yönetimine iletildi.", this::finish);
             }
         });
     }
@@ -194,7 +187,6 @@ public class ParentRequestActivity extends AppCompatActivity {
     }
 
     private void show(String message) {
-        new AlertDialog.Builder(this).setTitle("Uyarı").setMessage(message)
-                .setPositiveButton("Tamam", null).show();
+        AppDialog.info(this, "Uyarı", message);
     }
 }

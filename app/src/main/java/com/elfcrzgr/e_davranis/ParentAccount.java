@@ -1,6 +1,7 @@
 package com.elfcrzgr.e_davranis;
 
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.FieldValue;
@@ -93,6 +94,8 @@ public final class ParentAccount {
                 });
     }
 
+    static final String REQUIRES_RECENT_LOGIN = "REQUIRES_RECENT_LOGIN";
+
     public static void deleteParent(String schoolId, Callback done) {
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
         if (schoolId == null || schoolId.isEmpty() || user == null || user.getEmail() == null) {
@@ -100,49 +103,54 @@ public final class ParentAccount {
             return;
         }
 
-        long lastSignIn = 0;
-        if (user.getMetadata() != null) {
-            lastSignIn = user.getMetadata().getLastSignInTimestamp();
-        }
-        if (lastSignIn <= 0 || System.currentTimeMillis() - lastSignIn >= 240_000L) {
-            done.onDone("Güvenlik için çıkış yapıp tekrar giriş yapın, sonra hesabı silin.");
-            return;
-        }
-
         String email = user.getEmail();
+        String uid = user.getUid();
         FirebaseFirestore db = FirebaseFirestore.getInstance();
         db.collection("Schools").document(schoolId)
-                .collection("Parents").document(user.getUid())
+                .collection("Parents").document(uid)
                 .delete()
-                .addOnCompleteListener(deleteTask -> {
-                    if (!deleteTask.isSuccessful()) {
-                        Exception error = deleteTask.getException();
-                        done.onDone(error != null && error.getMessage() != null
-                                ? error.getMessage()
-                                : "Hesap silinemedi.");
-                        return;
-                    }
-                    db.collection("Schools").document(schoolId)
-                            .collection("Teachers").document(email)
-                            .get(Source.SERVER)
-                            .addOnCompleteListener(teacherTask -> {
-                                if (teacherTask.isSuccessful()
-                                        && teacherTask.getResult() != null
-                                        && teacherTask.getResult().exists()) {
-                                    done.onDone(null);
-                                    return;
-                                }
-                                user.delete().addOnCompleteListener(authDelete -> {
-                                    if (authDelete.isSuccessful()) {
+                .addOnCompleteListener(deleteTask -> deleteOwnRequests(schoolId, uid, () ->
+                        db.collection("Schools").document(schoolId)
+                                .collection("Teachers").document(email)
+                                .get(Source.SERVER)
+                                .addOnCompleteListener(teacherTask -> {
+                                    if (teacherTask.isSuccessful()
+                                            && teacherTask.getResult() != null
+                                            && teacherTask.getResult().exists()) {
                                         done.onDone(null);
-                                    } else {
+                                        return;
+                                    }
+                                    user.delete().addOnCompleteListener(authDelete -> {
+                                        if (authDelete.isSuccessful()) {
+                                            done.onDone(null);
+                                            return;
+                                        }
                                         Exception error = authDelete.getException();
+                                        if (error instanceof FirebaseAuthRecentLoginRequiredException) {
+                                            done.onDone(REQUIRES_RECENT_LOGIN);
+                                            return;
+                                        }
                                         done.onDone(error != null && error.getMessage() != null
                                                 ? error.getMessage()
                                                 : "Hesap silinemedi.");
-                                    }
-                                });
-                            });
+                                    });
+                                })));
+    }
+
+    private static void deleteOwnRequests(String schoolId, String uid, Runnable next) {
+        FirebaseFirestore.getInstance()
+                .collection("Schools").document(schoolId)
+                .collection("ParentRequests")
+                .whereEqualTo("parentUid", uid)
+                .get()
+                .addOnCompleteListener(task -> {
+                    if (!task.isSuccessful() || task.getResult() == null || task.getResult().isEmpty()) {
+                        next.run();
+                        return;
+                    }
+                    WriteBatch batch = FirebaseFirestore.getInstance().batch();
+                    task.getResult().getDocuments().forEach(doc -> batch.delete(doc.getReference()));
+                    batch.commit().addOnCompleteListener(ignored -> next.run());
                 });
     }
 }

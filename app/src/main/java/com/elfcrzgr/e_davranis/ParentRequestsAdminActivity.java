@@ -181,30 +181,20 @@ public class ParentRequestsAdminActivity extends AppCompatActivity {
                     + "Başvuruda: " + value(doc, "studentName") + " (" + value(doc, "studentClass") + ")\n\n"
                     + "Yine de onaylamak istiyor musunuz?";
         }
-        new AlertDialog.Builder(this)
-                .setTitle("Başvuru onaylansın mı?")
-                .setMessage(message)
-                .setPositiveButton("Onayla", (d, w) -> ParentRequests.approve(SessionHelper.schoolId(this), doc, error -> {
+        AppDialog.confirm(this, AppDialog.Tone.WARNING, "Başvuru onaylansın mı?", message,
+                "Onayla", "Vazgeç", () -> ParentRequests.approve(SessionHelper.schoolId(this), doc, error -> {
                     if (error != null) show(error);
                     else load();
-                }))
-                .setNegativeButton("Vazgeç", null)
-                .show();
+                }));
     }
 
     private void askReject(DocumentSnapshot doc) {
-        EditText input = new EditText(this);
-        input.setHint("İsteğe bağlı gerekçe");
-        new AlertDialog.Builder(this)
-                .setTitle("Başvuru reddedilsin mi?")
-                .setView(input)
-                .setPositiveButton("Reddet", (d, w) -> ParentRequests.reject(
-                        SessionHelper.schoolId(this), doc, input.getText().toString(), error -> {
+        AppDialog.confirmText(this, "Başvuru reddedilsin mi?", "İsteğe bağlı gerekçe yazabilirsiniz.",
+                "İsteğe bağlı gerekçe", reason -> ParentRequests.reject(
+                        SessionHelper.schoolId(this), doc, reason, error -> {
                             if (error != null) show(error);
                             else load();
-                        }))
-                .setNegativeButton("Vazgeç", null)
-                .show();
+                        }));
     }
 
     private String value(DocumentSnapshot doc, String key) {
@@ -212,6 +202,6 @@ public class ParentRequestsAdminActivity extends AppCompatActivity {
     }
 
     private void show(String message) {
-        new AlertDialog.Builder(this).setMessage(message).setPositiveButton("Tamam", null).show();
+        AppDialog.info(this, "Uyarı", message);
     }
 }

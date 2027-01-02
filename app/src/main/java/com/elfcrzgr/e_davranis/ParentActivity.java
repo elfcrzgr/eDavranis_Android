@@ -490,10 +490,10 @@ public class ParentActivity extends AppCompatActivity {
         if (name == null || name.trim().isEmpty()) name = tvName.getText() == null ? "" : tvName.getText().toString();
         if (name == null || name.trim().isEmpty() || "İsimsiz".equals(name)) name = "Öğrenci";
         String studentNo = selectedStudentNo;
-        new AlertDialog.Builder(this)
-                .setTitle(name + " hesabınızdan kaldırılsın mı?")
-                .setMessage("Öğrencinin bilgileri ve bildirimleri bu hesapta artık görünmeyecek. Tekrar eklemek için yeni bir başvuru gerekir.")
-                .setPositiveButton("Kaldır", (d, w) -> ParentAccount.removeStudent(schoolID, studentNo, error -> {
+        AppDialog.confirm(this, AppDialog.Tone.DESTRUCTIVE,
+                name + " hesabınızdan kaldırılsın mı?",
+                "Öğrencinin bilgileri ve bildirimleri bu hesapta artık görünmeyecek. Tekrar eklemek için yeni bir başvuru gerekir.",
+                "Kaldır", "Vazgeç", () -> ParentAccount.removeStudent(schoolID, studentNo, error -> {
                     if (error != null) {
                         showMessage(error);
                         return;
@@ -501,28 +501,51 @@ public class ParentActivity extends AppCompatActivity {
                     studentNos.remove(studentNo);
                     if (!studentNos.isEmpty()) selectedStudentNo = studentNos.get(0);
                     renderStudents();
-                }))
-                .setNegativeButton("Vazgeç", null)
-                .show();
+                }));
     }
 
     private void confirmDeleteAccount() {
-        new AlertDialog.Builder(this)
-                .setTitle("Hesabınız kalıcı olarak silinsin mi?")
-                .setPositiveButton("Sil", (d, w) -> ParentAccount.deleteParent(schoolID, error -> {
-                    if (error != null) showMessage(error);
-                    else logout();
-                }))
-                .setNegativeButton("İptal", null)
-                .show();
+        AppDialog.confirm(this, AppDialog.Tone.DESTRUCTIVE,
+                "Hesabınız kalıcı olarak silinsin mi?",
+                "Bu işlem geri alınamaz.",
+                "Sil", "İptal", this::startDeleteAccount);
+    }
+
+    private void startDeleteAccount() {
+        ParentAccount.deleteParent(schoolID, error -> {
+            if (ParentAccount.REQUIRES_RECENT_LOGIN.equals(error)) {
+                askDeletePassword();
+            } else if (error != null) {
+                showMessage(error);
+            } else {
+                logout();
+            }
+        });
+    }
+
+    private void askDeletePassword() {
+        AppDialog.password(this, (password, dialog, errorView) -> {
+            com.google.firebase.auth.FirebaseUser user = com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser();
+            if (user == null || user.getEmail() == null || password.isEmpty()) {
+                errorView.setVisibility(View.VISIBLE);
+                errorView.setText("Şifre hatalı, lütfen tekrar deneyin.");
+                return;
+            }
+            user.reauthenticate(com.google.firebase.auth.EmailAuthProvider.getCredential(user.getEmail(), password))
+                    .addOnCompleteListener(task -> {
+                        if (!task.isSuccessful()) {
+                            errorView.setVisibility(View.VISIBLE);
+                            errorView.setText("Şifre hatalı, lütfen tekrar deneyin.");
+                            return;
+                        }
+                        dialog.dismiss();
+                        startDeleteAccount();
+                    });
+        });
     }
 
     private void showMessage(String message) {
-        new AlertDialog.Builder(this)
-                .setTitle("Uyarı")
-                .setMessage(message)
-                .setPositiveButton("Tamam", null)
-                .show();
+        AppDialog.info(this, "Uyarı", message);
     }
 
     private void logout() {

@@ -151,10 +151,6 @@ public class ParentLoginActivity extends AppCompatActivity {
     private void show(String message) {
         isLoading = false;
         updateModeUi();
-        new AlertDialog.Builder(this)
-                .setTitle("Uyarı")
-                .setMessage(message)
-                .setPositiveButton("Tamam", null)
-                .show();
+        AppDialog.info(this, "Uyarı", message);
     }
 }

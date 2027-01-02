@@ -4,11 +4,18 @@ Firebase Console > Firestore Database > Rules bölümünü açın.
 Mevcut kurallarınızı silmeyin. Aşağıdaki blokları ekleyin.
 Tam örnek: firebase/firestore.rules
 
-0) Veli giriş yapmadan okul adlarını listeleyebilsin. Bu izin yalnızca Schools belgesinin kendisinedir. Students, Teachers, Behaviors, Parents ve ParentRequests alt koleksiyonları bu kuralla açılmaz.
+0) Veli giriş yapmadan okul adlarını PublicSchools üzerinden listeleyebilsin. Schools belgesi adminEmail içerdiği için herkese açık okunmaz; yalnızca öğretmen okuyabilir.
+
+match /PublicSchools/{schoolID} {
+  allow read: if true;
+  allow write: if isSuperAdmin();
+}
 
 match /Schools/{schoolID} {
-  allow read: if true;
+  allow read: if isTeacher();
 }
+
+Yayındaki kurallarınızda isTeacher() ve isSuperAdmin() zaten varsa onları kullanın, yeniden tanımlamayın. Yoksa örnek dosyadaki tanımları ekleyin.
 
 1) Veli kendi başvurusunu oluşturup okuyabilsin. Yönetici (bilisim@bilisim.com) tüm başvuruları okuyup onaylayabilsin veya reddedebilsin.
 

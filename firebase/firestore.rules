@@ -7,13 +7,24 @@ service cloud.firestore {
     function isParentAdmin() {
       return signedIn() && request.auth.token.email == "bilisim@bilisim.com";
     }
+    function isSuperAdmin() {
+      return isParentAdmin();
+    }
+    function isTeacher() {
+      return signedIn();
+    }
 
     // Bu dosya örnek kurallardır. Yayındaki kurallarınızı silmeden
-    // ParentRequests ve Parents bölümlerini mevcut kurallara ekleyin.
-    // Okul belgesinin kendisi herkese okunabilir; alt koleksiyonlar ayrı kurallarla korunur.
+    // PublicSchools, ParentRequests ve Parents bölümlerini mevcut kurallara ekleyin.
+    // Schools belgesi yalnızca öğretmene açıktır; adminEmail herkese okunmaz.
+
+    match /PublicSchools/{schoolID} {
+      allow read: if true;
+      allow write: if isSuperAdmin();
+    }
 
     match /Schools/{schoolID} {
-      allow read: if true;
+      allow read: if isTeacher();
     }
 
     match /Schools/{schoolId}/ParentRequests/{requestId} {

@@ -29,6 +29,9 @@ final class SchoolPicker {
         retry = root.findViewById(R.id.btnSchoolRetry);
         box = root.findViewById(R.id.tilSchoolPicker);
         field = root.findViewById(R.id.actSchool);
+        field.setMaxLines(1);
+        field.setSingleLine(true);
+        field.setEllipsize(android.text.TextUtils.TruncateAt.END);
         retry.setOnClickListener(v -> load());
         field.setOnItemClickListener((parent, view, position, id) -> {
             if (position >= 0 && position < schools.size()) {
@@ -74,7 +77,7 @@ final class SchoolPicker {
                 return;
             }
             ArrayAdapter<SchoolDirectory.School> adapter = new ArrayAdapter<>(
-                    field.getContext(), android.R.layout.simple_list_item_1, schools);
+                    field.getContext(), R.layout.item_school_dropdown, schools);
             field.setAdapter(adapter);
             box.setVisibility(View.VISIBLE);
             field.setEnabled(!locked);

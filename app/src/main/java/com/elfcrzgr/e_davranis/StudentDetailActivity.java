@@ -134,9 +134,24 @@ public class StudentDetailActivity extends AppCompatActivity implements HistoryA
                         message = "Hata: " + (error != null && error.getLocalizedMessage() != null
                                 ? error.getLocalizedMessage() : "Davet kodu oluşturulamadı.");
                     } else {
-                        ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                        clipboard.setPrimaryClip(ClipData.newPlainText("Davet Kodu", code.toString()));
-                        message = code + "\nKopyalandı. 90 gün geçerli, tek kullanımlık.";
+                        String shareText = inviteShareText(schoolID, code.toString());
+                        copyInviteMessage(shareText);
+                        message = "Okul Kodu: " + schoolID
+                                + "\nDavet Kodu: " + code
+                                + "\n\nVeli kaydı:\n"
+                                + "1. eDavranış uygulamasını açın.\n"
+                                + "2. VELİ GİRİŞİ'ne dokunun.\n"
+                                + "3. İlk kez giriyorum (davet kodum var) seçeneğine dokunun.\n"
+                                + "4. E-posta, Şifre, Okul Kodu ve Davet Kodu alanlarını doldurun.\n"
+                                + "5. HESAP OLUŞTUR'a dokunun.\n\n"
+                                + "Kopyalandı. 90 gün geçerli, tek kullanımlık.";
+                        new AlertDialog.Builder(this)
+                                .setTitle("Davet Kodu")
+                                .setMessage(message)
+                                .setPositiveButton("Kopyala", (dialog, which) -> copyInviteMessage(shareText))
+                                .setNegativeButton("Tamam", null)
+                                .show();
+                        return;
                     }
                     new AlertDialog.Builder(this)
                             .setTitle("Davet Kodu")
@@ -144,6 +159,24 @@ public class StudentDetailActivity extends AppCompatActivity implements HistoryA
                             .setPositiveButton("Tamam", null)
                             .show();
                 });
+    }
+
+    private String inviteShareText(String schoolCode, String inviteCode) {
+        return "eDavranış veli kaydı\n\n"
+                + "Okul Kodu: " + schoolCode + "\n"
+                + "Davet Kodu: " + inviteCode + "\n\n"
+                + "Kayıt için:\n"
+                + "1. eDavranış uygulamasını açın.\n"
+                + "2. VELİ GİRİŞİ'ne dokunun.\n"
+                + "3. İlk kez giriyorum (davet kodum var) seçeneğine dokunun.\n"
+                + "4. E-posta, Şifre, Okul Kodu ve Davet Kodu alanlarını doldurun.\n"
+                + "5. HESAP OLUŞTUR'a dokunun.\n\n"
+                + "Davet kodu 90 gün geçerlidir ve bir kez kullanılır.";
+    }
+
+    private void copyInviteMessage(String text) {
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        clipboard.setPrimaryClip(ClipData.newPlainText("Veli daveti", text));
     }
 
     private void observeStudentStats() {

@@ -20,6 +20,16 @@ final class SchoolPicker {
     private final String preferredId;
     private final boolean locked;
     private String selectedId = "";
+    private SelectionListener selectionListener;
+
+    interface SelectionListener {
+        void onSchoolSelected(SchoolDirectory.School school);
+    }
+
+    void setSelectionListener(SelectionListener listener) {
+        selectionListener = listener;
+        notifySelection();
+    }
 
     SchoolPicker(View root, String preferredId, boolean locked) {
         this.preferredId = preferredId == null ? "" : preferredId;
@@ -36,6 +46,7 @@ final class SchoolPicker {
         field.setOnItemClickListener((parent, view, position, id) -> {
             if (position >= 0 && position < schools.size()) {
                 selectedId = schools.get(position).id;
+                notifySelection();
             }
         });
         load();
@@ -53,6 +64,12 @@ final class SchoolPicker {
         }
         selectedId = match.id;
         field.setText(match.name, false);
+        notifySelection();
+    }
+
+    private void notifySelection() {
+        if (selectionListener == null) return;
+        selectionListener.onSchoolSelected(SchoolDirectory.find(schools, selectedId));
     }
 
     private void load() {
@@ -94,6 +111,7 @@ final class SchoolPicker {
                 selectedId = preferredId;
                 field.setText(preferredId, false);
             }
+            notifySelection();
         });
     }
 }

@@ -6,6 +6,7 @@ import com.google.firebase.firestore.QuerySnapshot;
 
 import java.text.Collator;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -17,10 +18,12 @@ final class SchoolDirectory {
     static final class School {
         final String id;
         final String name;
+        final List<String> classes;
 
-        School(String id, String name) {
+        School(String id, String name, List<String> classes) {
             this.id = id;
             this.name = name;
+            this.classes = classes;
         }
 
         @Override
@@ -79,7 +82,7 @@ final class SchoolDirectory {
             String name = doc.getString("name");
             String shortName = doc.getString("shortName");
             if (isDemoSchool(doc.getId(), name) || isDemoSchool(doc.getId(), shortName)) continue;
-            schools.add(new School(doc.getId(), displayName(shortName, name, doc.getId())));
+            schools.add(new School(doc.getId(), displayName(shortName, name, doc.getId()), readClasses(doc)));
         }
         Collator collator = Collator.getInstance(new Locale("tr", "TR"));
         schools.sort((a, b) -> collator.compare(a.name, b.name));
@@ -91,6 +94,22 @@ final class SchoolDirectory {
         String base = name == null || name.trim().isEmpty() ? id : name.trim();
         String shortened = LONG_SCHOOL_TYPE.matcher(base).replaceAll(" MTAL").trim().replaceAll("\\s+", " ");
         return shortened.isEmpty() ? base : shortened;
+    }
+
+    static List<String> readClasses(DocumentSnapshot doc) {
+        LinkedHashSet<String> unique = new LinkedHashSet<>();
+        Object raw = doc.get("classes");
+        if (raw instanceof List) {
+            for (Object item : (List<?>) raw) {
+                if (item == null) continue;
+                String value = String.valueOf(item).trim();
+                if (!value.isEmpty()) unique.add(value);
+            }
+        }
+        List<String> classes = new ArrayList<>(unique);
+        Collator collator = Collator.getInstance(new Locale("tr", "TR"));
+        classes.sort(collator::compare);
+        return classes;
     }
 
     private static boolean isActive(String status) {

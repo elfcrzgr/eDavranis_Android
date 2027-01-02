@@ -17,20 +17,19 @@ import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthUserCollisionException;
 import com.google.firebase.auth.FirebaseUser;
 
+import java.util.List;
+
 public class ParentRequestActivity extends AppCompatActivity {
     public static final String EXTRA_ADD_STUDENT = "ADD_STUDENT";
 
     private boolean addStudent;
     private boolean loading;
     private CheckBox cbKvkk;
-    private static final String[] GRADES = {"9", "10", "11", "12", "1", "2", "3", "4", "5", "6", "7", "8"};
-    private static final String[] BRANCHES = {
-            "A", "B", "C", "Ç", "D", "E", "F", "G", "H", "I", "İ", "J", "K", "L", "M",
-            "N", "O", "Ö", "P", "R", "S", "Ş", "T", "U", "Ü", "V", "Y", "Z"
-    };
-
-    private TextInputEditText etName, etPhone, etEmail, etPassword, etStudentName, etStudentNo;
-    private AutoCompleteTextView actGrade, actBranch;
+    private TextInputEditText etName, etPhone, etEmail, etPassword, etStudentName, etStudentNo, etClassFallback;
+    private AutoCompleteTextView actClass;
+    private View classDropdown;
+    private View classFallback;
+    private boolean classListAvailable;
     private SchoolPicker schoolPicker;
 
     @Override
@@ -48,17 +47,17 @@ public class ParentRequestActivity extends AppCompatActivity {
         etPassword = findViewById(R.id.etRequestPassword);
         etStudentName = findViewById(R.id.etRequestStudentName);
         etStudentNo = findViewById(R.id.etRequestStudentNo);
-        actGrade = findViewById(R.id.actRequestGrade);
-        actBranch = findViewById(R.id.actRequestBranch);
-        actGrade.setAdapter(new ArrayAdapter<>(this, R.layout.item_school_dropdown, GRADES));
-        actBranch.setAdapter(new ArrayAdapter<>(this, R.layout.item_school_dropdown, BRANCHES));
-        actGrade.setOnClickListener(v -> actGrade.showDropDown());
-        actBranch.setOnClickListener(v -> actBranch.showDropDown());
+        actClass = findViewById(R.id.actRequestClass);
+        etClassFallback = findViewById(R.id.etRequestClassFallback);
+        classDropdown = findViewById(R.id.tilRequestClass);
+        classFallback = findViewById(R.id.tilRequestClassFallback);
+        actClass.setOnClickListener(v -> actClass.showDropDown());
 
         schoolPicker = new SchoolPicker(
                 findViewById(R.id.schoolPicker),
                 SessionHelper.schoolId(this),
                 addStudent);
+        schoolPicker.setSelectionListener(this::showClassesForSchool);
 
         if (addStudent) {
             FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
@@ -120,9 +119,9 @@ public class ParentRequestActivity extends AppCompatActivity {
         String email = text(etEmail);
         String password = text(etPassword);
         String studentName = text(etStudentName);
-        String grade = actGrade.getText() == null ? "" : actGrade.getText().toString().trim();
-        String branch = actBranch.getText() == null ? "" : actBranch.getText().toString().trim();
-        String studentClass = grade.isEmpty() || branch.isEmpty() ? "" : grade + "-" + branch;
+        String studentClass = classListAvailable
+                ? (actClass.getText() == null ? "" : actClass.getText().toString().trim())
+                : text(etClassFallback);
         String studentNo = ParentRequests.cleanStudentNo(text(etStudentNo));
         if (school.isEmpty() || name.isEmpty() || phone.isEmpty() || email.isEmpty()
                 || studentName.isEmpty() || studentClass.isEmpty() || studentNo.isEmpty()
@@ -180,6 +179,18 @@ public class ParentRequestActivity extends AppCompatActivity {
                         .show();
             }
         });
+    }
+
+    private void showClassesForSchool(SchoolDirectory.School school) {
+        List<String> classes = school == null ? java.util.Collections.emptyList() : school.classes;
+        classListAvailable = classes != null && !classes.isEmpty();
+        classDropdown.setVisibility(classListAvailable ? View.VISIBLE : View.GONE);
+        classFallback.setVisibility(classListAvailable ? View.GONE : View.VISIBLE);
+        actClass.setText("", false);
+        etClassFallback.setText("");
+        if (classListAvailable) {
+            actClass.setAdapter(new ArrayAdapter<>(this, R.layout.item_school_dropdown, classes));
+        }
     }
 
     private void show(String message) {

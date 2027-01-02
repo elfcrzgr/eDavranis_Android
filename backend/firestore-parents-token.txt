@@ -8,7 +8,7 @@ Tam örnek: firebase/firestore.rules
 
 match /PublicSchools/{schoolID} {
   allow read: if true;
-  allow write: if isSuperAdmin();
+  allow write: if isSuperAdmin() || isParentAdmin();
 }
 
 match /Schools/{schoolID} {

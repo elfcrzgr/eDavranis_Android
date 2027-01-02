@@ -22,6 +22,7 @@
         <activity
             android:name=".RootLoginActivity"
             android:exported="true"
+            android:screenOrientation="portrait"
             android:theme="@style/Theme.EDavranis.Light">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -29,14 +30,14 @@
             </intent-filter>
         </activity>
 
-        <activity android:name=".LoginActivity" android:exported="false" android:theme="@style/Theme.EDavranis.Light" />
-        <activity android:name=".ParentLoginActivity" android:exported="false" android:theme="@style/Theme.EDavranis.Light" />
-        <activity android:name=".ParentActivity" android:exported="false" android:theme="@style/Theme.EDavranis.Light" />
-        <activity android:name=".ParentRequestActivity" android:exported="false" android:theme="@style/Theme.EDavranis.Light" />
-        <activity android:name=".ParentRequestsAdminActivity" android:exported="false" android:theme="@style/Theme.EDavranis.Light" />
-        <activity android:name=".PhotoPopupActivity" android:theme="@style/Theme.App.Translucent" />
-        <activity android:name=".MainActivity" android:exported="false" android:theme="@style/Theme.EDavranis.Light" />
-        <activity android:name=".StudentDetailActivity" android:exported="false" android:theme="@style/Theme.EDavranis.Light" />
+        <activity android:name=".LoginActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.EDavranis.Light" />
+        <activity android:name=".ParentLoginActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.EDavranis.Light" />
+        <activity android:name=".ParentActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.EDavranis.Light" />
+        <activity android:name=".ParentRequestActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.EDavranis.Light" />
+        <activity android:name=".ParentRequestsAdminActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.EDavranis.Light" />
+        <activity android:name=".PhotoPopupActivity" android:screenOrientation="portrait" android:theme="@style/Theme.App.Translucent" />
+        <activity android:name=".MainActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.EDavranis.Light" />
+        <activity android:name=".StudentDetailActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.EDavranis.Light" />
 
         <service
             android:name=".ParentPushService"

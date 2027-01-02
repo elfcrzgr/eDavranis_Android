@@ -1,18 +1,18 @@
 package com.elfcrzgr.e_davranis;
 
 import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
-import android.widget.Button;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 
+import com.google.android.material.button.MaterialButton;
 import com.google.firebase.firestore.DocumentSnapshot;
 
 import java.util.ArrayList;
@@ -22,6 +22,8 @@ import java.util.Map;
 
 public class ParentRequestsAdminActivity extends AppCompatActivity {
     private LinearLayout list;
+    private View emptyCard;
+    private View scroll;
     private TextView empty;
     private final List<DocumentSnapshot> students = new ArrayList<>();
     private final Map<String, ParentRequests.StudentMatch> matches = new HashMap<>();
@@ -41,10 +43,23 @@ public class ParentRequestsAdminActivity extends AppCompatActivity {
             getSupportActionBar().setTitle("Veli Başvuruları");
             getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         }
+        toolbar.setTitleTextColor(0xFF1F2937);
+        boldToolbarTitle(toolbar);
         toolbar.setNavigationOnClickListener(v -> finish());
         list = findViewById(R.id.llParentRequests);
+        emptyCard = findViewById(R.id.emptyParentRequests);
+        scroll = findViewById(R.id.scrollParentRequests);
         empty = findViewById(R.id.tvParentRequestsEmpty);
         load();
+    }
+
+    private void boldToolbarTitle(Toolbar toolbar) {
+        for (int i = 0; i < toolbar.getChildCount(); i++) {
+            View child = toolbar.getChildAt(i);
+            if (child instanceof TextView) {
+                ((TextView) child).setTypeface(Typeface.DEFAULT_BOLD);
+            }
+        }
     }
 
     private void load() {
@@ -52,8 +67,7 @@ public class ParentRequestsAdminActivity extends AppCompatActivity {
         ParentRequests.loadPending(school, (docs, error) -> {
             if (error != null) {
                 list.removeAllViews();
-                empty.setVisibility(View.VISIBLE);
-                empty.setText(error);
+                showEmpty(error);
                 return;
             }
             ParentRequests.loadStudents(school, (studentDocs, studentError) -> {
@@ -62,8 +76,12 @@ public class ParentRequestsAdminActivity extends AppCompatActivity {
                 studentsLoaded = studentError == null;
                 if (studentError == null) students.addAll(studentDocs);
                 list.removeAllViews();
-                empty.setVisibility(docs.isEmpty() ? View.VISIBLE : View.GONE);
-                empty.setText(studentError == null ? "Onay bekleyen başvuru yok." : studentError);
+                if (docs.isEmpty()) {
+                    showEmpty(studentError == null ? "Bekleyen veli başvurusu yok." : studentError);
+                } else {
+                    emptyCard.setVisibility(View.GONE);
+                    scroll.setVisibility(View.VISIBLE);
+                }
                 for (DocumentSnapshot doc : docs) {
                     if (studentsLoaded) matches.put(doc.getId(), ParentRequests.matchStudent(doc, students));
                     list.addView(card(doc));
@@ -72,49 +90,67 @@ public class ParentRequestsAdminActivity extends AppCompatActivity {
         });
     }
 
+    private void showEmpty(String text) {
+        empty.setText(text);
+        emptyCard.setVisibility(View.VISIBLE);
+        scroll.setVisibility(View.GONE);
+    }
+
     private View card(DocumentSnapshot doc) {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(28, 24, 28, 24);
-        card.setBackgroundColor(0xFFFFFFFF);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        params.bottomMargin = 16;
-        card.setLayoutParams(params);
-
+        View card = getLayoutInflater().inflate(R.layout.item_parent_request_admin, list, false);
         String phone = value(doc, "parentPhone");
-        card.addView(line(value(doc, "parentName") + "  ·  " + phone));
-        card.addView(line(value(doc, "parentEmail")));
-        card.addView(line(value(doc, "studentName") + "  ·  " + value(doc, "studentClass")
-                + "  ·  No: " + value(doc, "studentNo")));
-        card.addView(line(ParentRequests.dateLabel(doc)));
-        addMatchBadge(card, doc);
+        ((TextView) card.findViewById(R.id.tvAdminParentName)).setText(value(doc, "parentName"));
+        ((TextView) card.findViewById(R.id.tvAdminStudentInfo)).setText(
+                value(doc, "studentName") + "  •  " + value(doc, "studentClass")
+                        + "  •  No: " + value(doc, "studentNo"));
+        String shownPhone = PhoneFormat.display(phone);
+        ((TextView) card.findViewById(R.id.tvAdminParentPhone)).setText(shownPhone.isEmpty() ? phone : shownPhone);
+        ((TextView) card.findViewById(R.id.tvAdminParentEmail)).setText(value(doc, "parentEmail"));
+        ((TextView) card.findViewById(R.id.tvAdminRequestDate)).setText(ParentRequests.dateLabel(doc));
+        bindMatch(card, doc);
 
-        LinearLayout actions = new LinearLayout(this);
-        actions.setOrientation(LinearLayout.HORIZONTAL);
-        actions.addView(button("Ara", v -> dial(phone)));
-        actions.addView(button("WhatsApp", v -> whatsapp(doc, phone)));
-        actions.addView(button("Onayla", v -> confirmApprove(doc)));
-        actions.addView(button("Reddet", v -> askReject(doc)));
-        card.addView(actions);
+        card.findViewById(R.id.btnAdminCall).setOnClickListener(v -> dial(phone));
+        card.findViewById(R.id.btnAdminWhatsApp).setOnClickListener(v -> whatsapp(doc, phone));
+        MaterialButton approve = card.findViewById(R.id.btnAdminApprove);
+        ParentRequests.StudentMatch match = matches.get(doc.getId());
+        boolean missing = match != null && match.kind == ParentRequests.StudentMatch.MISSING;
+        approve.setEnabled(!missing);
+        approve.setBackgroundTintList(ColorStateList.valueOf(missing ? 0xFFCBD5E1 : 0xFF66BB6A));
+        approve.setOnClickListener(v -> confirmApprove(doc));
+        card.findViewById(R.id.btnAdminReject).setOnClickListener(v -> askReject(doc));
         return card;
     }
 
-    private TextView line(String text) {
-        TextView view = new TextView(this);
-        view.setText(text);
-        view.setTextColor(0xFF202124);
-        view.setTextSize(14);
-        view.setPadding(0, 0, 0, 8);
-        return view;
-    }
-
-    private Button button(String title, View.OnClickListener click) {
-        Button button = new Button(this);
-        button.setText(title);
-        button.setAllCaps(false);
-        button.setOnClickListener(click);
-        return button;
+    private void bindMatch(View card, DocumentSnapshot doc) {
+        ParentRequests.StudentMatch match = matches.get(doc.getId());
+        TextView badge = card.findViewById(R.id.tvAdminMatchBadge);
+        TextView detail = card.findViewById(R.id.tvAdminMatchDetail);
+        if (match == null) {
+            badge.setVisibility(View.GONE);
+            detail.setVisibility(View.GONE);
+            return;
+        }
+        badge.setVisibility(View.VISIBLE);
+        if (match.kind == ParentRequests.StudentMatch.MATCHED) {
+            badge.setText("Eşleşti");
+            badge.setTextColor(0xFF15803D);
+            badge.setBackgroundResource(R.drawable.bg_admin_pill_matched);
+            detail.setVisibility(View.GONE);
+        } else if (match.kind == ParentRequests.StudentMatch.MISMATCH) {
+            badge.setText("Uyuşmazlık");
+            badge.setTextColor(0xFFB45309);
+            badge.setBackgroundResource(R.drawable.bg_admin_pill_mismatch);
+            detail.setVisibility(View.VISIBLE);
+            detail.setTextColor(0xFFB45309);
+            detail.setText("Sistemde: " + match.realName + " (" + match.realClass + ")");
+        } else {
+            badge.setText("Öğrenci Bulunamadı");
+            badge.setTextColor(0xFFB91C1C);
+            badge.setBackgroundResource(R.drawable.bg_admin_pill_missing);
+            detail.setVisibility(View.VISIBLE);
+            detail.setTextColor(0xFFB91C1C);
+            detail.setText("Bu numarada kayıtlı öğrenci bulunamadı.");
+        }
     }
 
     private void dial(String phone) {
@@ -138,30 +174,6 @@ public class ParentRequestsAdminActivity extends AppCompatActivity {
             encoded = "";
         }
         startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + digits + "?text=" + encoded)));
-    }
-
-    private void addMatchBadge(LinearLayout card, DocumentSnapshot doc) {
-        ParentRequests.StudentMatch match = matches.get(doc.getId());
-        if (match == null) return;
-        TextView badge = new TextView(this);
-        badge.setTextSize(13);
-        badge.setPadding(0, 0, 0, 8);
-        if (match.kind == ParentRequests.StudentMatch.MATCHED) {
-            badge.setText("Eşleşti");
-            badge.setTextColor(0xFF1E8E3E);
-        } else if (match.kind == ParentRequests.StudentMatch.MISMATCH) {
-            badge.setText("Uyuşmazlık");
-            badge.setTextColor(0xFFE37400);
-            card.addView(badge);
-            TextView real = line("Sistemde: " + match.realName + " (" + match.realClass + ")");
-            real.setTextColor(0xFFE37400);
-            card.addView(real);
-            return;
-        } else {
-            badge.setText("Öğrenci bulunamadı");
-            badge.setTextColor(0xFFD93025);
-        }
-        card.addView(badge);
     }
 
     private void confirmApprove(DocumentSnapshot doc) {
